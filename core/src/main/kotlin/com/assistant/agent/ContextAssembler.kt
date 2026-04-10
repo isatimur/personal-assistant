@@ -90,21 +90,22 @@ class ContextAssembler(
                 appendLine("\nKnown facts about this user:")
                 ctx.facts.forEach { appendLine("- $it") }
             }
-            // 8. Typed memory index + auto-loaded files
+            // 8. Typed memory index
             if (ctx.typedIndex.isNotEmpty()) {
                 appendLine()
                 appendLine("## Memory Index")
                 ctx.typedIndex.forEach { m ->
                     appendLine("- [${m.name}](${m.filename}) — ${m.description}")
                 }
-                if (ctx.typedAutoLoad.isNotEmpty()) {
+            }
+            // 8b. Always-loaded memories (user + feedback typed files)
+            if (ctx.typedAutoLoad.isNotEmpty()) {
+                appendLine()
+                appendLine("## Always-loaded memories")
+                ctx.typedAutoLoad.forEach { m ->
                     appendLine()
-                    appendLine("## Always-loaded memories")
-                    ctx.typedAutoLoad.forEach { m ->
-                        appendLine()
-                        appendLine("### ${m.filename}")
-                        appendLine(m.body)
-                    }
+                    appendLine("### ${m.name}")
+                    appendLine(m.body)
                 }
             }
             // 9. Relevant context

@@ -263,4 +263,23 @@ class ContextAssemblerTest {
         val system = messages.first { it.role == "system" }.content
         assertFalse(system.contains("Memory Index"), "Index section should be absent when empty")
     }
+
+    @Test
+    fun `auto-loaded memories appear even when typed index is empty`() = runTest {
+        emptyMemory()
+        every { registry.describe() } returns ""
+
+        val typedPort = mockk<TypedMemoryPort>()
+        val autoEntry = TypedMemory("feedback_style.md", "Feedback Style", "response preferences", MemoryType.FEEDBACK, "- prefer bullet points")
+        coEvery { typedPort.index() } returns emptyList()
+        coEvery { typedPort.autoLoad() } returns listOf(autoEntry)
+
+        val assembler = ContextAssembler(memory, registry, 10, typedMemoryPort = typedPort)
+        val messages = assembler.build(Session("s1", "user1", Channel.TELEGRAM), Message("user1", "hi", Channel.TELEGRAM))
+
+        val system = messages.first { it.role == "system" }.content
+        assertFalse(system.contains("Memory Index"), "Index section should be absent when index is empty")
+        assertTrue(system.contains("Always-loaded memories"), "Auto-loaded section should be present")
+        assertTrue(system.contains("prefer bullet points"), "Auto-loaded body should appear in prompt")
+    }
 }
