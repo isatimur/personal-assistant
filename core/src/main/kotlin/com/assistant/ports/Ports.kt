@@ -77,6 +77,11 @@ interface MemoryPort {
 
 enum class MemoryType { USER, FEEDBACK, PROJECT, REFERENCE }
 
+/**
+ * A typed memory entry backed by a Markdown file with YAML frontmatter.
+ * [body] is populated by [TypedMemoryPort.view] and [TypedMemoryPort.search].
+ * [TypedMemoryPort.index] returns entries with [body] set to empty string (headers only).
+ */
 data class TypedMemory(
     val filename: String,
     val name: String,
@@ -92,8 +97,8 @@ interface TypedMemoryPort {
     suspend fun view(filename: String): TypedMemory?
     /** Creates a new typed memory file and adds it to the index. Throws if file already exists. */
     suspend fun create(memory: TypedMemory)
-    /** Overwrites an existing typed memory file. Throws if file does not exist. */
-    suspend fun update(filename: String, memory: TypedMemory)
+    /** Overwrites an existing typed memory file identified by [memory.filename]. Throws if the file does not exist. */
+    suspend fun update(memory: TypedMemory)
     /** Deletes a typed memory file and removes it from the index. */
     suspend fun delete(filename: String)
     /** Renames a typed memory file and updates the index. */
