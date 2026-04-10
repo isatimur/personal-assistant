@@ -16,7 +16,7 @@ class MemoryToolTest {
     private val tool = MemoryTool(port)
 
     private fun call(name: String, vararg args: Pair<String, Any?>) =
-        ToolCall(name, mapOf(*args))
+        ToolCall(name, mapOf(*args).filterValues { it != null } as Map<String, Any>)
 
     private fun mem(filename: String = "test.md", type: MemoryType = MemoryType.USER) =
         TypedMemory(filename, "Test", "description", type, "body")
