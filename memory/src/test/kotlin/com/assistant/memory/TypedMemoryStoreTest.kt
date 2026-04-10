@@ -152,4 +152,26 @@ class TypedMemoryStoreTest {
         assertEquals(1, index.size)
         assertEquals("b.md", index[0].filename)
     }
+
+    @Test
+    fun `create rejects path traversal in filename`() = runTest {
+        assertThrows<IllegalArgumentException> { store().create(mem("../escape.md")) }
+    }
+
+    @Test
+    fun `create rejects reserved filenames`() = runTest {
+        assertThrows<IllegalArgumentException> { store().create(mem("Soul.md")) }
+        assertThrows<IllegalArgumentException> { store().create(mem("USER.md")) }
+    }
+
+    @Test
+    fun `rename rejects collision with existing target`() = runTest {
+        val s = store()
+        s.create(mem("a.md"))
+        s.create(TypedMemory("b.md", "B", "desc", MemoryType.USER, "body"))
+        assertThrows<IllegalArgumentException> { s.rename("a.md", "b.md") }
+        // original files should still exist
+        assertTrue(File(tmpDir, "a.md").exists())
+        assertTrue(File(tmpDir, "b.md").exists())
+    }
 }

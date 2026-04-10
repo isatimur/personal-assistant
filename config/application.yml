@@ -59,7 +59,7 @@ tools:
   knowledge:
     enabled: true
   memory:
-    enabled: true
+    enabled: false
 
 voice:
   enabled: false  # set to true once you add an OpenAI api-key below (Whisper requires OpenAI, not Anthropic)

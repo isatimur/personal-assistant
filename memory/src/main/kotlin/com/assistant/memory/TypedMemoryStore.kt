@@ -17,6 +17,18 @@ class TypedMemoryStore(
     private val indexFile get() = File(rootDir, "MEMORY.md")
     private val mutex = Mutex()
     private val log = Logger.getLogger(TypedMemoryStore::class.java.name)
+    private val reservedFilenames = setOf(
+        "soul.md", "identity.md", "user.md",
+        "memory.db", "reminders.json", "last-chat-id"
+    )
+
+    private fun safeFile(filename: String): File {
+        require(!filename.contains('/') && !filename.contains('\\')) {
+            "Filename must not contain path separators: $filename"
+        }
+        require(filename.endsWith(".md")) { "Filename must end in .md: $filename" }
+        return File(rootDir, filename)
+    }
 
     // ── Pure helpers (non-suspend, safe to call from within withContext(IO)) ──
 
@@ -93,13 +105,16 @@ class TypedMemoryStore(
     }
 
     override suspend fun view(filename: String): TypedMemory? = withContext(Dispatchers.IO) {
-        parseFileSync(File(rootDir, filename))
+        parseFileSync(safeFile(filename))
     }
 
     override suspend fun create(memory: TypedMemory) {
         mutex.withLock {
             withContext(Dispatchers.IO) {
-                val file = File(rootDir, memory.filename)
+                val file = safeFile(memory.filename)
+                require(memory.filename.lowercase() !in reservedFilenames) {
+                    "Cannot create memory file with reserved name: ${memory.filename}"
+                }
                 require(!file.exists()) { "File already exists: ${memory.filename}. Use memory_update to modify it." }
                 rootDir.mkdirs()
                 file.writeText(formatFileContent(memory))
@@ -111,7 +126,7 @@ class TypedMemoryStore(
     override suspend fun update(memory: TypedMemory) {
         mutex.withLock {
             withContext(Dispatchers.IO) {
-                val file = File(rootDir, memory.filename)
+                val file = safeFile(memory.filename)
                 require(file.exists()) { "File not found: ${memory.filename}" }
                 file.writeText(formatFileContent(memory))
                 rebuildIndexSync()
@@ -122,7 +137,7 @@ class TypedMemoryStore(
     override suspend fun delete(filename: String) {
         mutex.withLock {
             withContext(Dispatchers.IO) {
-                val file = File(rootDir, filename)
+                val file = safeFile(filename)
                 require(file.exists()) { "File not found: $filename" }
                 file.delete()
                 rebuildIndexSync()
@@ -133,9 +148,14 @@ class TypedMemoryStore(
     override suspend fun rename(from: String, to: String) {
         mutex.withLock {
             withContext(Dispatchers.IO) {
-                val src = File(rootDir, from)
+                val src = safeFile(from)
                 require(src.exists()) { "File not found: $from" }
-                check(src.renameTo(File(rootDir, to))) { "Failed to rename $from to $to" }
+                require(to.lowercase() !in reservedFilenames) {
+                    "Cannot rename to reserved name: $to"
+                }
+                val dst = safeFile(to)
+                require(!dst.exists()) { "Target file already exists: $to. Delete it first." }
+                check(src.renameTo(dst)) { "Failed to rename $from to $to" }
                 rebuildIndexSync()
             }
         }
