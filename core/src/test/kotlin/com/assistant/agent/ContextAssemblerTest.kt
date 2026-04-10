@@ -2,6 +2,9 @@ package com.assistant.agent
 
 import com.assistant.domain.*
 import com.assistant.ports.*
+import com.assistant.ports.MemoryType
+import com.assistant.ports.TypedMemory
+import com.assistant.ports.TypedMemoryPort
 import com.assistant.workspace.WorkspaceLoader
 import io.mockk.*
 import kotlinx.coroutines.delay
@@ -224,5 +227,40 @@ class ContextAssemblerTest {
         )
 
         assertNull(messages.last().imageUrl)
+    }
+
+    @Test
+    fun `typed memory index and auto-loaded files appear in system prompt`() = runTest {
+        emptyMemory()
+        every { registry.describe() } returns ""
+
+        val typedPort = mockk<TypedMemoryPort>()
+        val indexEntry = TypedMemory("user_profile.md", "User Profile", "user goals and timezone", MemoryType.USER, "- timezone: UTC+3\n- goal: ship faster")
+        coEvery { typedPort.index() } returns listOf(indexEntry)
+        coEvery { typedPort.autoLoad() } returns listOf(indexEntry)
+
+        val assembler = ContextAssembler(memory, registry, 10, typedMemoryPort = typedPort)
+        val messages = assembler.build(Session("s1", "user1", Channel.TELEGRAM), Message("user1", "hi", Channel.TELEGRAM))
+
+        val system = messages.first { it.role == "system" }.content
+        assertTrue(system.contains("Memory Index"), "Expected index section in prompt")
+        assertTrue(system.contains("user_profile.md"), "Expected filename in index")
+        assertTrue(system.contains("timezone: UTC+3"), "Expected auto-loaded body in prompt")
+    }
+
+    @Test
+    fun `typed memory section is absent when index is empty`() = runTest {
+        emptyMemory()
+        every { registry.describe() } returns ""
+
+        val typedPort = mockk<TypedMemoryPort>()
+        coEvery { typedPort.index() } returns emptyList()
+        coEvery { typedPort.autoLoad() } returns emptyList()
+
+        val assembler = ContextAssembler(memory, registry, 10, typedMemoryPort = typedPort)
+        val messages = assembler.build(Session("s1", "user1", Channel.TELEGRAM), Message("user1", "hi", Channel.TELEGRAM))
+
+        val system = messages.first { it.role == "system" }.content
+        assertFalse(system.contains("Memory Index"), "Index section should be absent when empty")
     }
 }
