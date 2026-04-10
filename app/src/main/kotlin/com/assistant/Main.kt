@@ -123,7 +123,9 @@ fun main() {
         if (config.tools.linear.enabled) {
             add(LinearTool(config.tools.linear.apiKey))
         }
-        add(MemoryTool(typedMemoryStore))
+        if (config.tools.memory.enabled) {
+            add(MemoryTool(typedMemoryStore))
+        }
         addAll(pluginLoader.loadTools())
         addAll(McpServerLoader.load(globalDir))
     }
