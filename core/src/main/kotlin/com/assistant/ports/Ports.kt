@@ -75,6 +75,40 @@ interface MemoryPort {
     suspend fun stats(userId: String): MemoryStats
 }
 
+enum class MemoryType { USER, FEEDBACK, PROJECT, REFERENCE }
+
+/**
+ * A typed memory entry backed by a Markdown file with YAML frontmatter.
+ * [body] is populated by [TypedMemoryPort.view] and [TypedMemoryPort.search].
+ * [TypedMemoryPort.index] returns entries with [body] set to empty string (headers only).
+ */
+data class TypedMemory(
+    val filename: String,
+    val name: String,
+    val description: String,
+    val type: MemoryType,
+    val body: String
+)
+
+interface TypedMemoryPort {
+    /** Returns all entries from the MEMORY.md index (file headers only, no body). */
+    suspend fun index(): List<TypedMemory>
+    /** Returns the full content of a single typed memory file, or null if not found. */
+    suspend fun view(filename: String): TypedMemory?
+    /** Creates a new typed memory file and adds it to the index. Throws if file already exists. */
+    suspend fun create(memory: TypedMemory)
+    /** Overwrites an existing typed memory file identified by [memory.filename]. Throws if the file does not exist. */
+    suspend fun update(memory: TypedMemory)
+    /** Deletes a typed memory file and removes it from the index. */
+    suspend fun delete(filename: String)
+    /** Renames a typed memory file and updates the index. */
+    suspend fun rename(from: String, to: String)
+    /** Keyword search across all typed memory files, optionally filtered by type. */
+    suspend fun search(query: String, type: MemoryType? = null): List<TypedMemory>
+    /** Returns all USER and FEEDBACK type files (auto-loaded into every context). */
+    suspend fun autoLoad(): List<TypedMemory>
+}
+
 interface ChannelPort {
     /** Unique channel identifier, e.g. "telegram", "discord". */
     val name: String

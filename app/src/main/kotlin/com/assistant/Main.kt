@@ -37,6 +37,9 @@ import com.assistant.tools.http.HttpTool
 import com.assistant.tools.knowledge.KnowledgeIngestTool
 import com.assistant.tools.web.WebBrowserTool
 import com.assistant.mcp.McpServerLoader
+import com.assistant.memory.TypedMemoryStore
+import com.assistant.ports.TypedMemoryPort
+import com.assistant.tools.memory.MemoryTool
 import com.assistant.workspace.WorkspaceLoader
 import java.io.File
 import java.nio.file.Paths
@@ -64,7 +67,8 @@ fun buildAgentEngine(
     baseTools: List<ToolPort>,
     embeddingPort: LangChain4jEmbeddingProvider?,
     globalDir: File,
-    plugins: List<EnginePlugin> = emptyList()
+    plugins: List<EnginePlugin> = emptyList(),
+    typedMemoryPort: TypedMemoryPort? = null
 ): AgentStack {
     val agentDir = File(globalDir, "agents/$agentName").also { it.mkdirs() }
     val dbPath = File(agentDir, "memory.db").absolutePath
@@ -72,7 +76,7 @@ fun buildAgentEngine(
     val tools = if (config.tools.knowledge.enabled) baseTools + KnowledgeIngestTool(memory) else baseTools
     val registry = ToolRegistry(tools)
     val workspace = WorkspaceLoader(agentDir, fallbackDir = globalDir)
-    val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace)
+    val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace, typedMemoryPort)
     val compaction = CompactionService(llm, memory, threshold = 15)
     val tracker = TokenTracker()
     val engine = AgentEngine(llm, memory, registry, assembler, compactionService = compaction, tokenTracker = tracker, plugins = plugins)
@@ -84,6 +88,7 @@ fun main() {
     val pluginLoader = PluginLoader()
 
     val globalDir = File(System.getProperty("user.home"), ".assistant")
+    val typedMemoryStore = TypedMemoryStore(globalDir)
     val defaultUserId = "default"
 
     val embeddingPort = config.embedding?.let {
@@ -118,6 +123,9 @@ fun main() {
         if (config.tools.linear.enabled) {
             add(LinearTool(config.tools.linear.apiKey))
         }
+        if (config.tools.memory.enabled) {
+            add(MemoryTool(typedMemoryStore))
+        }
         addAll(pluginLoader.loadTools())
         addAll(McpServerLoader.load(globalDir))
     }
@@ -150,7 +158,7 @@ fun main() {
         }
         val registry = ToolRegistry(tools)
         val workspace = WorkspaceLoader(globalDir)
-        val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace)
+        val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace, typedMemoryStore)
         val compaction = CompactionService(llm, memory, threshold = 15)
         val engine = AgentEngine(llm, memory, registry, assembler, compactionService = compaction, tokenTracker = tokenTracker, plugins = plugins)
         gateway = Gateway(engine)
@@ -160,7 +168,7 @@ fun main() {
         // === MULTI-AGENT ROUTING PATH ===
         val routing = config.routing
         val allAgentNames = (routing.channels.values + routing.default).toSet()
-        val baseStacks = allAgentNames.associateWith { buildAgentEngine(it, config, llm, baseTools, embeddingPort, globalDir, defaultPlugins) }
+        val baseStacks = allAgentNames.associateWith { buildAgentEngine(it, config, llm, baseTools, embeddingPort, globalDir, defaultPlugins, typedMemoryStore) }
 
         // Determine bus type: gRPC (cross-process) or in-process
         val busScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -187,7 +195,7 @@ fun main() {
             baseStacks.mapValues { (agentName, stack) ->
                 val allTools = stack.tools + AskAgentTool(bus, agentName, routing.messaging.timeoutMs, routing.messaging.ephemeral)
                 val newRegistry = ToolRegistry(allTools)
-                val newAssembler = ContextAssembler(stack.memory, newRegistry, config.memory.windowSize, config.memory.searchLimit, stack.workspace)
+                val newAssembler = ContextAssembler(stack.memory, newRegistry, config.memory.windowSize, config.memory.searchLimit, stack.workspace, typedMemoryStore)
                 val newEngine = AgentEngine(llm, stack.memory, newRegistry, newAssembler, compactionService = stack.compaction, tokenTracker = stack.tokenTracker, plugins = stack.plugins)
                 stack.copy(engine = newEngine)
             }

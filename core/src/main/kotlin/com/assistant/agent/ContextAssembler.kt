@@ -13,7 +13,8 @@ class ContextAssembler(
     private val toolRegistry: ToolRegistry,
     private val windowSize: Int = 20,
     private val searchLimit: Int = 5,
-    private val workspace: WorkspaceLoader = WorkspaceLoader()
+    private val workspace: WorkspaceLoader = WorkspaceLoader(),
+    private val typedMemoryPort: TypedMemoryPort? = null
 ) {
     suspend fun build(session: Session, currentMessage: Message): List<ChatMessage> {
         data class Ctx(
@@ -25,7 +26,9 @@ class ContextAssembler(
             val facts: List<String>,
             val history: List<Message>,
             val relevant: List<String>,
-            val agentProfiles: List<AgentProfile>
+            val agentProfiles: List<AgentProfile>,
+            val typedIndex: List<TypedMemory>,
+            val typedAutoLoad: List<TypedMemory>
         )
 
         val ctx = coroutineScope {
@@ -38,7 +41,9 @@ class ContextAssembler(
             val h  = async { memory.history(session.id, windowSize) }
             val r  = async { memory.search(session.userId, currentMessage.text, searchLimit) }
             val ap = async { workspace.loadAgentProfiles() }
-            Ctx(b.await(), i.await(), s.await(), u.await(), sk.await(), f.await(), h.await(), r.await(), ap.await())
+            val ti = async { typedMemoryPort?.index() ?: emptyList() }
+            val ta = async { typedMemoryPort?.autoLoad() ?: emptyList() }
+            Ctx(b.await(), i.await(), s.await(), u.await(), sk.await(), f.await(), h.await(), r.await(), ap.await(), ti.await(), ta.await())
         }
 
         val matchedProfile = AgentRouter.route(currentMessage.text, ctx.agentProfiles)
@@ -80,10 +85,28 @@ class ContextAssembler(
                     appendLine(skill.body)
                 }
             }
-            // 7. User facts
+            // 7. User facts (legacy flat facts)
             if (ctx.facts.isNotEmpty()) {
                 appendLine("\nKnown facts about this user:")
                 ctx.facts.forEach { appendLine("- $it") }
+            }
+            // 8. Typed memory index
+            if (ctx.typedIndex.isNotEmpty()) {
+                appendLine()
+                appendLine("## Memory Index")
+                ctx.typedIndex.forEach { m ->
+                    appendLine("- [${m.name}](${m.filename}) — ${m.description}")
+                }
+            }
+            // 8b. Always-loaded memories (user + feedback typed files)
+            if (ctx.typedAutoLoad.isNotEmpty()) {
+                appendLine()
+                appendLine("## Always-loaded memories")
+                ctx.typedAutoLoad.forEach { m ->
+                    appendLine()
+                    appendLine("### ${m.name}")
+                    appendLine(m.body)
+                }
             }
             // 9. Relevant context
             if (ctx.relevant.isNotEmpty()) {
