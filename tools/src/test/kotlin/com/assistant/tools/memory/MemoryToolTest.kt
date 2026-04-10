@@ -126,6 +126,29 @@ class MemoryToolTest {
     }
 
     @Test
+    fun `memory_delete returns error for missing file`() = runTest {
+        coEvery { port.delete("missing.md") } throws IllegalArgumentException("File not found: missing.md")
+        val result = tool.execute(call("memory_delete", "filename" to "missing.md"))
+        assertTrue(result is Observation.Error)
+        assertTrue((result as Observation.Error).message.contains("not found"))
+    }
+
+    @Test
+    fun `memory_rename returns error for missing source file`() = runTest {
+        coEvery { port.rename("missing.md", "new.md") } throws IllegalArgumentException("File not found: missing.md")
+        val result = tool.execute(call("memory_rename", "from" to "missing.md", "to" to "new.md"))
+        assertTrue(result is Observation.Error)
+        assertTrue((result as Observation.Error).message.contains("not found"))
+    }
+
+    @Test
+    fun `memory_search returns error for invalid type`() = runTest {
+        val result = tool.execute(call("memory_search", "query" to "coffee", "type" to "bogus"))
+        assertTrue(result is Observation.Error)
+        assertTrue((result as Observation.Error).message.contains("Invalid type"))
+    }
+
+    @Test
     fun `commands returns six command specs`() {
         assertEquals(6, tool.commands().size)
         val names = tool.commands().map { it.name }

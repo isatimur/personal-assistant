@@ -12,7 +12,7 @@ class MemoryTool(private val port: TypedMemoryPort) : ToolPort {
     override fun commands() = listOf(
         CommandSpec(
             name = "memory_view",
-            description = "Read a specific memory file by filename",
+            description = "Read the full contents of a memory file by its exact filename. Use when you already know the filename; use memory_search to find files by keyword.",
             params = listOf(ParamSpec("filename", "string", "Filename in ~/.assistant/, e.g. user_profile.md"))
         ),
         CommandSpec(
@@ -125,7 +125,11 @@ class MemoryTool(private val port: TypedMemoryPort) : ToolPort {
         "memory_search" -> {
             val query = call.arguments["query"] as? String
                 ?: return Observation.Error("Missing required parameter: query")
-            val typeFilter = (call.arguments["type"] as? String)?.let { parseType(it) }
+            val typeFilterStr = call.arguments["type"] as? String
+            val typeFilter = if (typeFilterStr != null) {
+                parseType(typeFilterStr)
+                    ?: return Observation.Error("Invalid type: $typeFilterStr. Must be one of: user, feedback, project, reference")
+            } else null
             val results = port.search(query, typeFilter)
             if (results.isEmpty()) {
                 Observation.Success("No memory files found matching: $query")
@@ -138,7 +142,10 @@ class MemoryTool(private val port: TypedMemoryPort) : ToolPort {
             }
         }
 
-        else -> Observation.Error("Unknown memory command: ${call.name}")
+        else -> Observation.Error(
+            "Unknown memory command: ${call.name}. " +
+            "Valid commands: memory_view, memory_create, memory_update, memory_delete, memory_rename, memory_search"
+        )
     }
 
     private fun formatMemory(m: TypedMemory): String = buildString {
