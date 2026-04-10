@@ -79,6 +79,8 @@ class TypedMemoryStore(
 
     // ── Public interface ──
 
+    // Reads are intentionally not mutex-guarded. For a single-user local store,
+    // the race window during index rebuild is acceptable. Use the mutex for writes only.
     override suspend fun index(): List<TypedMemory> = withContext(Dispatchers.IO) {
         if (!indexFile.exists()) return@withContext emptyList()
         val filenames = indexFile.readLines()
@@ -120,7 +122,9 @@ class TypedMemoryStore(
     override suspend fun delete(filename: String) {
         mutex.withLock {
             withContext(Dispatchers.IO) {
-                File(rootDir, filename).delete()
+                val file = File(rootDir, filename)
+                require(file.exists()) { "File not found: $filename" }
+                file.delete()
                 rebuildIndexSync()
             }
         }
@@ -131,7 +135,7 @@ class TypedMemoryStore(
             withContext(Dispatchers.IO) {
                 val src = File(rootDir, from)
                 require(src.exists()) { "File not found: $from" }
-                src.renameTo(File(rootDir, to))
+                check(src.renameTo(File(rootDir, to))) { "Failed to rename $from to $to" }
                 rebuildIndexSync()
             }
         }

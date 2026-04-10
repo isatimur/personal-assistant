@@ -1,11 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.assistant.telegram.TelegramAdapterTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-02-22T18:40:52" hostname="MacBook-Pro-Timur.local" time="0.678">
+<testsuite name="com.assistant.telegram.TelegramAdapterTest" tests="27" skipped="0" failures="0" errors="0" timestamp="2026-04-10T21:05:07.725Z" hostname="MacBookPro" time="0.321">
   <properties/>
-  <testcase name="normalize produces correct Message()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.678"/>
+  <testcase name="slash user set updates field and confirms(File)" classname="com.assistant.telegram.TelegramAdapterTest" time="0.015"/>
+  <testcase name="slash user sends message when USER_md absent(File)" classname="com.assistant.telegram.TelegramAdapterTest" time="0.005"/>
+  <testcase name="handleCommand returns true for slash new and clears session()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.014"/>
+  <testcase name="normalize produces correct Message()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.0"/>
+  <testcase name="slash remind sends confirmation when reminder manager present()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.103"/>
+  <testcase name="handleCommand returns true for unknown command()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.002"/>
+  <testcase name="slash forget with out-of-range index sends no fact message()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.11"/>
+  <testcase name="normalize with different senders produces different messages()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.001"/>
+  <testcase name="writeChatId writes chatId to file atomically(File)" classname="com.assistant.telegram.TelegramAdapterTest" time="0.001"/>
+  <testcase name="writeChatId overwrites previous value(File)" classname="com.assistant.telegram.TelegramAdapterTest" time="0.002"/>
+  <testcase name="slash start triggers onboarding when Soul_md is absent(File)" classname="com.assistant.telegram.TelegramAdapterTest" time="0.004"/>
+  <testcase name="slash new during onboarding cancels the wizard(File)" classname="com.assistant.telegram.TelegramAdapterTest" time="0.005"/>
+  <testcase name="name returns telegram()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.001"/>
+  <testcase name="slash start sends welcome back when already configured(File)" classname="com.assistant.telegram.TelegramAdapterTest" time="0.004"/>
+  <testcase name="constructor accepts custom timeoutMs()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.001"/>
+  <testcase name="handleCommand returns false for plain text()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.001"/>
+  <testcase name="send with malformed sessionId does nothing()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.001"/>
+  <testcase name="slash user shows USER_md content(File)" classname="com.assistant.telegram.TelegramAdapterTest" time="0.004"/>
+  <testcase name="slash forget 1 calls deleteFact with correct fact()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.007"/>
+  <testcase name="handleCommand returns true for slash help()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.002"/>
+  <testcase name="slash memory sends numbered list of facts()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.004"/>
+  <testcase name="slash memory sends empty message when no facts()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.004"/>
+  <testcase name="sendProactive is no-op before start()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.001"/>
+  <testcase name="handleCommand returns true for slash reset and clears session()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.004"/>
+  <testcase name="slash remind sends usage when no reminder manager()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.002"/>
+  <testcase name="send parses sessionId and calls sendProactive()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.001"/>
+  <testcase name="status command sends formatted message with stats()" classname="com.assistant.telegram.TelegramAdapterTest" time="0.021"/>
   <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[WARNING: A Java agent has been loaded dynamically (/Users/timur_isachenko/.gradle/caches/modules-2/files-2.1/net.bytebuddy/byte-buddy-agent/1.14.17/e3c251a39dc90badaf71c83427ba46840f219d8d/byte-buddy-agent-1.14.17.jar)
-WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
-WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
-WARNING: Dynamic loading of agents will be disallowed by default in a future release
-]]></system-err>
+  <system-err><![CDATA[]]></system-err>
 </testsuite>

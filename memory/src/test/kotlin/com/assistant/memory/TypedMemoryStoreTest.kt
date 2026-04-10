@@ -5,6 +5,7 @@ import com.assistant.ports.TypedMemory
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
@@ -61,9 +62,7 @@ class TypedMemoryStoreTest {
     fun `create throws if file already exists`() = runTest {
         val s = store()
         s.create(mem())
-        assertThrows(IllegalArgumentException::class.java) {
-            kotlinx.coroutines.runBlocking { s.create(mem()) }
-        }
+        assertThrows<IllegalArgumentException> { s.create(mem()) }
     }
 
     @Test
@@ -83,9 +82,7 @@ class TypedMemoryStoreTest {
 
     @Test
     fun `update throws if file does not exist`() = runTest {
-        assertThrows(IllegalArgumentException::class.java) {
-            kotlinx.coroutines.runBlocking { store().update(mem("missing.md")) }
-        }
+        assertThrows<IllegalArgumentException> { store().update(mem("missing.md")) }
     }
 
     @Test
