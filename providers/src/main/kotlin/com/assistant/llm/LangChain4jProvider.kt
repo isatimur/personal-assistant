@@ -61,6 +61,12 @@ class LangChain4jProvider(private val config: ModelConfig) : LlmPort {
         return withContext(Dispatchers.IO) { model.generate(lc4jMessages).content().text() }
     }
 
+    override suspend fun completeFast(messages: List<ChatMessage>): String {
+        val lc4jMessages = messages.toLc4j()
+        val target = fastLlm ?: model
+        return withContext(Dispatchers.IO) { target.generate(lc4jMessages).content().text() }
+    }
+
     override suspend fun completeWithFunctions(
         messages: List<ChatMessage>,
         commands: List<CommandSpec>

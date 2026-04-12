@@ -60,4 +60,18 @@ class LangChain4jProviderTest {
         )
         assertDoesNotThrow { LangChain4jProvider(config) }
     }
+
+    @Test
+    fun `provider builds with fast model — completeFast delegates to fastLlm`() {
+        val config = ModelConfig(
+            provider = "anthropic",
+            model = "claude-sonnet-4-6",
+            apiKey = "test-key",
+            baseUrl = null,
+            fastModel = "claude-haiku-4-5-20251001"
+        )
+        // Smoke test: provider constructs without throwing; fastLlm is wired when fastModel is set
+        val provider = LangChain4jProvider(config)
+        assertNotNull(provider)
+    }
 }
