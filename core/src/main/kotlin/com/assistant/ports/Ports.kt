@@ -40,6 +40,11 @@ interface LlmPort {
     suspend fun completeWithFunctionsFast(messages: List<ChatMessage>, commands: List<CommandSpec>): FunctionCompletion =
         completeWithFunctions(messages, commands)
     /**
+     * Uses a cheaper model for non-interactive tasks such as compaction/summarisation.
+     * Defaults to [complete] for providers that have no separate fast model.
+     */
+    suspend fun completeFast(messages: List<ChatMessage>): String = complete(messages)
+    /**
      * Streams the final text response token-by-token, calling [onToken] for each fragment.
      * Returns the full accumulated text. Does not support function calls — use for the
      * final synthesis step only.
