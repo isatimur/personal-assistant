@@ -74,4 +74,29 @@ class LangChain4jProviderTest {
         val provider = LangChain4jProvider(config)
         assertNotNull(provider)
     }
+
+    @Test
+    fun `provider builds with fallback ollama config`() {
+        val config = ModelConfig(
+            provider = "anthropic",
+            model = "claude-haiku-4-5-20251001",
+            apiKey = "test-key",
+            baseUrl = null,
+            fastModel = null,
+            fallbackProvider = "ollama",
+            fallbackModel = "llama3.2"
+        )
+        assertDoesNotThrow { LangChain4jProvider(config) }
+    }
+
+    @Test
+    fun `provider builds with no fallback config`() {
+        val config = ModelConfig(
+            provider = "anthropic",
+            model = "claude-haiku-4-5-20251001",
+            apiKey = "test-key",
+            baseUrl = null
+        )
+        assertDoesNotThrow { LangChain4jProvider(config) }
+    }
 }

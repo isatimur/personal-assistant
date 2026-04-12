@@ -7,6 +7,10 @@ llm:
   model: claude-sonnet-4-6
   api-key: "PLACEHOLDER"  # overridden by secrets.yml
   fast-model: claude-haiku-4-5-20251001  # cheap model for tool-selection steps
+  # Fallback provider used when the primary is rate-limited (optional).
+  # Example: fall back to a local Ollama model when Anthropic returns 429.
+  # fallback-provider: ollama
+  # fallback-model: llama3.2
   # to revert to OpenAI: set provider: openai, model: gpt-5-nano-2025-08-07
 
 memory:
