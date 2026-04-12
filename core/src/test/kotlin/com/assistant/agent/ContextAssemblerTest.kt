@@ -225,4 +225,45 @@ class ContextAssemblerTest {
 
         assertNull(messages.last().imageUrl)
     }
+
+    @Test
+    fun `workspace files are served from cache within TTL`(@TempDir tmpDir: File) = runTest {
+        emptyMemory()
+        every { registry.describe() } returns ""
+        val soulFile = File(tmpDir, "Soul.md")
+        soulFile.writeText("Original soul")
+
+        val workspace = WorkspaceLoader(tmpDir)
+        val assembler = ContextAssembler(memory, registry, 10, workspace = workspace, cacheMaxAgeMs = 60_000L)
+        val session = Session("s1", "user1", Channel.TELEGRAM)
+        val msg    = Message("user1", "hello", Channel.TELEGRAM)
+
+        val first = assembler.build(session, msg).first().content
+        soulFile.writeText("Updated soul")
+        val second = assembler.build(session, msg).first().content
+
+        assertTrue(first.contains("Original soul"), "First call should see original content")
+        assertTrue(second.contains("Original soul"), "Second call within TTL should still be cached")
+        assertFalse(second.contains("Updated soul"), "Updated content must not leak through cache")
+    }
+
+    @Test
+    fun `workspace cache expires after TTL`(@TempDir tmpDir: File) = runTest {
+        emptyMemory()
+        every { registry.describe() } returns ""
+        val soulFile = File(tmpDir, "Soul.md")
+        soulFile.writeText("Original soul")
+
+        val workspace = WorkspaceLoader(tmpDir)
+        // cacheMaxAgeMs = 0 means every call is a cache miss
+        val assembler = ContextAssembler(memory, registry, 10, workspace = workspace, cacheMaxAgeMs = 0L)
+        val session = Session("s1", "user1", Channel.TELEGRAM)
+        val msg    = Message("user1", "hello", Channel.TELEGRAM)
+
+        assembler.build(session, msg)
+        soulFile.writeText("Updated soul")
+        val second = assembler.build(session, msg).first().content
+
+        assertTrue(second.contains("Updated soul"), "After TTL expires the loader should re-read from disk")
+    }
 }

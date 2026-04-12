@@ -7,7 +7,12 @@ llm:
   model: claude-sonnet-4-6
   api-key: "PLACEHOLDER"  # overridden by secrets.yml
   fast-model: claude-haiku-4-5-20251001  # cheap model for tool-selection steps
-  # to revert to OpenAI: set provider: openai, model: gpt-5-nano-2025-08-07
+  # Fallback provider used when the primary is rate-limited (optional).
+  # NOTE: the fallback uses the same api-key and base-url as the primary.
+  # Best used for same-provider model downgrades (e.g. Sonnet → Haiku)
+  # or local Ollama (which needs no api-key).
+  # fallback-provider: ollama
+  # fallback-model: llama3.2
 
 memory:
   db-path: ~/.assistant/memory.db

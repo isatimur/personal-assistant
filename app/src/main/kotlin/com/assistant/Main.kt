@@ -90,7 +90,15 @@ fun main() {
         LangChain4jEmbeddingProvider(EmbeddingConfig(it.provider, it.model, it.apiKey, it.baseUrl))
     }
 
-    val llm = LangChain4jProvider(ModelConfig(config.llm.provider, config.llm.model, config.llm.apiKey, config.llm.baseUrl, config.llm.fastModel))
+    val llm = LangChain4jProvider(ModelConfig(
+        provider         = config.llm.provider,
+        model            = config.llm.model,
+        apiKey           = config.llm.apiKey,
+        baseUrl          = config.llm.baseUrl,
+        fastModel        = config.llm.fastModel,
+        fallbackProvider = config.llm.fallbackProvider,
+        fallbackModel    = config.llm.fallbackModel
+    ))
 
     // Base tools shared across all agents (no KnowledgeIngestTool — that is memory-specific)
     val baseTools: List<ToolPort> = buildList {

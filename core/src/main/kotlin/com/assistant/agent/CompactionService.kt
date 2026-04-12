@@ -25,7 +25,7 @@ class CompactionService(
         )
 
         try {
-            val summary = llm.complete(prompt)
+            val summary = llm.completeFast(prompt)
             val facts = summary.lines()
                 .filter { it.startsWith("- ") }
                 .map { it.removePrefix("- ").trim() }
