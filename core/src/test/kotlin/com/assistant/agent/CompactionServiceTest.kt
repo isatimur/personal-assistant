@@ -18,7 +18,7 @@ class CompactionServiceTest {
             Message("user", "msg$it", Channel.TELEGRAM)
         }
         svc.maybeCompact("s1", "user1")
-        coVerify(exactly = 0) { llm.complete(any()) }
+        coVerify(exactly = 0) { llm.completeFast(any()) }
     }
 
     @Test
@@ -26,7 +26,7 @@ class CompactionServiceTest {
         val svc = CompactionService(llm, memory, threshold = 15)
         val oldMessages = List(15) { Message("user", "old msg $it", Channel.TELEGRAM) }
         coEvery { memory.history("s1", 100) } returns oldMessages
-        coEvery { llm.complete(any()) } returns "Here is what I found:\n- User is a Kotlin developer\n- User is building an AI assistant\nThank you."
+        coEvery { llm.completeFast(any()) } returns "Here is what I found:\n- User is a Kotlin developer\n- User is building an AI assistant\nThank you."
         coEvery { memory.saveFact(any(), any()) } just runs
         coEvery { memory.trimHistory(any(), any()) } just runs
 
@@ -44,7 +44,7 @@ class CompactionServiceTest {
         val svc = CompactionService(llm, memory, threshold = 15)
         val oldMessages = List(15) { Message("user", "msg$it", Channel.TELEGRAM) }
         coEvery { memory.history("s1", 100) } returns oldMessages
-        coEvery { llm.complete(any()) } returns "   "
+        coEvery { llm.completeFast(any()) } returns "   "
         coEvery { memory.trimHistory(any(), any()) } just runs
 
         svc.maybeCompact("s1", "user1")  // must not throw
@@ -58,13 +58,13 @@ class CompactionServiceTest {
         val svc = CompactionService(llm, memory, threshold = 15)
         val messages = List(15) { Message("user", "msg $it", Channel.TELEGRAM) }
         coEvery { memory.history("s1", 100) } returns messages
-        coEvery { llm.complete(any()) } returns "- Fact one"
+        coEvery { llm.completeFast(any()) } returns "- Fact one"
         coEvery { memory.saveFact(any(), any()) } just runs
         coEvery { memory.trimHistory(any(), any()) } just runs
 
         svc.maybeCompact("s1", "user1")
 
-        coVerify { llm.complete(any()) }
+        coVerify { llm.completeFast(any()) }
     }
 
     @Test
@@ -72,7 +72,7 @@ class CompactionServiceTest {
         val svc = CompactionService(llm, memory, threshold = 15)
         val messages = List(15) { Message("user", "msg $it", Channel.TELEGRAM) }
         coEvery { memory.history("s1", 100) } returns messages
-        coEvery { llm.complete(any()) } throws RuntimeException("LLM unavailable")
+        coEvery { llm.completeFast(any()) } throws RuntimeException("LLM unavailable")
         coEvery { memory.trimHistory(any(), any()) } just runs
 
         try { svc.maybeCompact("s1", "user1") } catch (_: RuntimeException) {}
