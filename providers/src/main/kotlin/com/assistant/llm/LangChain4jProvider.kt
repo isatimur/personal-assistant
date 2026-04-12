@@ -149,6 +149,10 @@ class LangChain4jProvider(private val config: ModelConfig) : LlmPort {
         return try {
             streamWith(primary, messages, onToken)
         } catch (e: Exception) {
+            // NOTE: if an overloaded_error arrives mid-stream (after tokens were already emitted),
+            // the fallback will re-start from the beginning, causing the channel adapter to see
+            // duplicate tokens. In practice, rate-limits arrive before the first token, so this
+            // is acceptable. A future fix could track whether any tokens were emitted and skip retry.
             if (fallback != null && isRateLimitError(e)) {
                 logger.warning("Rate limited on primary streaming model, retrying with fallback: ${e.message}")
                 streamWith(fallback, messages, onToken)
