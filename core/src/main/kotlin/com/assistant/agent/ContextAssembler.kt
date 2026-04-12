@@ -7,14 +7,39 @@ import com.assistant.workspace.SkillEntry
 import com.assistant.workspace.WorkspaceLoader
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import java.util.concurrent.ConcurrentHashMap
 
 class ContextAssembler(
     private val memory: MemoryPort,
     private val toolRegistry: ToolRegistry,
     private val windowSize: Int = 20,
     private val searchLimit: Int = 5,
-    private val workspace: WorkspaceLoader = WorkspaceLoader()
+    private val workspace: WorkspaceLoader = WorkspaceLoader(),
+    /** How long workspace file reads are cached in milliseconds. Default: 5 minutes. */
+    private val cacheMaxAgeMs: Long = 5 * 60 * 1000L
 ) {
+    // key → (cachedAtMs, value)
+    private val wsCache = ConcurrentHashMap<String, Pair<Long, Any?>>()
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> fromCache(key: String): Pair<Boolean, T?> {
+        val entry = wsCache[key] ?: return Pair(false, null)
+        val age = System.currentTimeMillis() - entry.first
+        return if (age < cacheMaxAgeMs) Pair(true, entry.second as T?) else Pair(false, null)
+    }
+
+    private fun <T> putCache(key: String, value: T) {
+        wsCache[key] = Pair(System.currentTimeMillis(), value)
+    }
+
+    private suspend fun <T> cached(key: String, load: suspend () -> T): T {
+        val (hit, value) = fromCache<T>(key)
+        if (hit) return value as T
+        val fresh = load()
+        putCache(key, fresh)
+        return fresh
+    }
+
     suspend fun build(session: Session, currentMessage: Message): List<ChatMessage> {
         data class Ctx(
             val bootstrap: String?,
@@ -29,32 +54,26 @@ class ContextAssembler(
         )
 
         val ctx = coroutineScope {
-            val b  = async { workspace.loadBootstrap() }
-            val i  = async { workspace.loadIdentity() }
-            val s  = async { workspace.loadSoul() }
-            val u  = async { workspace.loadUser() }
-            val sk = async { workspace.loadSkills() }
+            val b  = async { cached("bootstrap")      { workspace.loadBootstrap() } }
+            val i  = async { cached("identity")       { workspace.loadIdentity() } }
+            val s  = async { cached("soul")           { workspace.loadSoul() } }
+            val u  = async { cached("user")           { workspace.loadUser() } }
+            val sk = async { cached("skills")         { workspace.loadSkills() } }
             val f  = async { memory.facts(session.userId) }
             val h  = async { memory.history(session.id, windowSize) }
             val r  = async { memory.search(session.userId, currentMessage.text, searchLimit) }
-            val ap = async { workspace.loadAgentProfiles() }
+            val ap = async { cached("agentProfiles")  { workspace.loadAgentProfiles() } }
             Ctx(b.await(), i.await(), s.await(), u.await(), sk.await(), f.await(), h.await(), r.await(), ap.await())
         }
 
         val matchedProfile = AgentRouter.route(currentMessage.text, ctx.agentProfiles)
 
         val systemPrompt = buildString {
-            // 1. Bootstrap context
-            if (ctx.bootstrap != null) {
-                appendLine(ctx.bootstrap)
-                appendLine()
-            }
-            // 2. Identity line
+            if (ctx.bootstrap != null) { appendLine(ctx.bootstrap); appendLine() }
             if (ctx.identity != null) {
                 appendLine("Your name is ${ctx.identity.name} ${ctx.identity.emoji}. Your vibe: ${ctx.identity.vibe}.")
                 appendLine()
             }
-            // 3. Soul or default
             if (ctx.soul != null) {
                 appendLine(ctx.soul)
                 appendLine()
@@ -62,15 +81,12 @@ class ContextAssembler(
                 appendLine("You are a personal AI assistant running locally. Use tools to take real actions.")
                 appendLine()
             }
-            // 4. User context
             if (ctx.user != null) {
                 appendLine("## About you:")
                 appendLine(ctx.user)
                 appendLine()
             }
-            // 5. Available tools
             appendLine("Available tools:\n${toolRegistry.describe()}")
-            // 6. Skills
             if (ctx.skills.isNotEmpty()) {
                 appendLine()
                 appendLine("## Skills")
@@ -80,17 +96,14 @@ class ContextAssembler(
                     appendLine(skill.body)
                 }
             }
-            // 7. User facts
             if (ctx.facts.isNotEmpty()) {
                 appendLine("\nKnown facts about this user:")
                 ctx.facts.forEach { appendLine("- $it") }
             }
-            // 9. Relevant context
             if (ctx.relevant.isNotEmpty()) {
                 appendLine("\nRelevant past context:")
                 ctx.relevant.forEach { appendLine(it) }
             }
-            // 10. Active agent profile
             if (matchedProfile != null) {
                 appendLine()
                 appendLine("## Active Agent: ${matchedProfile.name}")
