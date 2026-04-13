@@ -244,6 +244,8 @@ class AgentEngineTest {
         val engine = AgentEngine(llm, memory, toolRegistry, assembler, maxSteps = 5, toolTimeoutMs = 100L)
         val response = engine.process(Session("s1", "user1", Channel.TELEGRAM), Message("user1", "slow", Channel.TELEGRAM))
         assertEquals("done after timeout", response)
+        // verify the timeout error was fed back into the loop (second LLM call happened)
+        coVerify(exactly = 2) { llm.completeWithFunctionsFast(any(), any()) }
     }
 
     @Test

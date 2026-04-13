@@ -25,7 +25,7 @@ memory:
 #   base-url: http://localhost:11434
 
 tools:
-  tool-timeout-ms: 30000   # max ms per tool call (coroutine-level, not process kill)
+  tool-timeout-ms: 120000  # max ms per tool call (coroutine-level); must be >= shell.timeout-seconds*1000 to avoid orphaning shell processes
   shell:
     timeout-seconds: 120
     max-output-chars: 10000
