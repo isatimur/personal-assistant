@@ -83,7 +83,7 @@ webchat:
 
 health:
   enabled: true
-  port: 9090   # GET /health, /health/live, /health/ready
+  port: 9091   # GET /health, /health/live, /health/ready
 
 whatsapp:
   enabled: false

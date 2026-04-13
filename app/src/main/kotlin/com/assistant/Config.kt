@@ -86,7 +86,7 @@ import java.io.File
 
 @Serializable data class HealthConfig(
     val enabled: Boolean = true,
-    val port: Int = 9090
+    val port: Int = 9091
 )
 
 // Secrets overlay

@@ -7,12 +7,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 class HealthServer(private val port: Int) {
     private val startTime = System.currentTimeMillis()
     private val ready = AtomicBoolean(false)
-    private var server: HttpServer? = null
+    @Volatile private var server: HttpServer? = null
 
     fun markReady() { ready.set(true) }
 
     fun start() {
-        val s = HttpServer.create(InetSocketAddress(port), 0)
+        val s = try {
+            HttpServer.create(InetSocketAddress(port), 0)
+        } catch (e: java.net.BindException) {
+            throw IllegalStateException("Health server failed to bind to port $port — is it already in use?", e)
+        }
 
         s.createContext("/health") { exchange ->
             val uptime = (System.currentTimeMillis() - startTime) / 1000
