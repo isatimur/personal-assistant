@@ -223,6 +223,30 @@ class AgentEngineTest {
     }
 
     @Test
+    fun `tool timeout returns error observation and continues loop`() = runTest {
+        setupCommon()
+        coEvery { assembler.build(any(), any()) } returns listOf(ChatMessage("user", "slow"))
+        coEvery { llm.completeWithFunctionsFast(any(), any()) } returnsMany listOf(
+            FunctionCompletion.FunctionCall("slow_tool", "{}"),
+            FunctionCompletion.Text("done after timeout")
+        )
+        coEvery { llm.stream(any(), any()) } coAnswers {
+            val onToken = secondArg<suspend (String) -> Unit>()
+            onToken("done after timeout")
+            "done after timeout"
+        }
+        // Tool that never returns
+        coEvery { toolRegistry.execute(any()) } coAnswers {
+            kotlinx.coroutines.delay(60_000)
+            Observation.Success("never")
+        }
+
+        val engine = AgentEngine(llm, memory, toolRegistry, assembler, maxSteps = 5, toolTimeoutMs = 100L)
+        val response = engine.process(Session("s1", "user1", Channel.TELEGRAM), Message("user1", "slow", Channel.TELEGRAM))
+        assertEquals("done after timeout", response)
+    }
+
+    @Test
     fun `beforeLlm and afterLlm fire for each LLM call`() = runTest {
         setupCommon()
         val plugin = mockk<EnginePlugin>(relaxed = true)

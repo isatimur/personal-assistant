@@ -2,6 +2,8 @@ package com.assistant.agent
 
 import com.assistant.domain.*
 import com.assistant.ports.*
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.*
 import java.util.logging.Logger
 
@@ -15,7 +17,8 @@ class AgentEngine(
     private val maxSteps: Int = 10,
     private val compactionService: CompactionService? = null,
     private val tokenTracker: TokenTracker? = null,
-    private val plugins: List<EnginePlugin> = emptyList()
+    private val plugins: List<EnginePlugin> = emptyList(),
+    private val toolTimeoutMs: Long = 30_000L
 ) {
     private val logger = Logger.getLogger(AgentEngine::class.java.name)
 
@@ -53,7 +56,11 @@ class AgentEngine(
                         val call = ToolCall(completion.name, args)
                         plugins.fireBeforeTool(session, call, logger)
                         val toolStart = System.currentTimeMillis()
-                        val observation = toolRegistry.execute(call)
+                        val observation = try {
+                            withTimeout(toolTimeoutMs) { toolRegistry.execute(call) }
+                        } catch (e: TimeoutCancellationException) {
+                            Observation.Error("Tool '${call.name}' timed out after ${toolTimeoutMs}ms")
+                        }
                         plugins.fireAfterTool(session, call, observation, System.currentTimeMillis() - toolStart, logger)
                         val obs = when (observation) {
                             is Observation.Success -> "Result: ${observation.result}"

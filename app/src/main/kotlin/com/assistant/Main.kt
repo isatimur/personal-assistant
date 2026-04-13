@@ -66,7 +66,7 @@ fun main() {
         val workspace = WorkspaceLoader(globalDir)
         val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace)
         val compaction = CompactionService(llm, memory, threshold = 15)
-        val engine = AgentEngine(llm, memory, registry, assembler, compactionService = compaction, tokenTracker = tokenTracker, plugins = listOf(LoggingPlugin(), feedbackPlugin))
+        val engine = AgentEngine(llm, memory, registry, assembler, compactionService = compaction, tokenTracker = tokenTracker, plugins = listOf(LoggingPlugin(), feedbackPlugin), toolTimeoutMs = config.tools.toolTimeoutMs)
         gateway = Gateway(engine)
         activeMemory = memory
         activeTokenTracker = tokenTracker

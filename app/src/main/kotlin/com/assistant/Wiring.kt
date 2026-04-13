@@ -71,6 +71,6 @@ fun buildAgentEngine(
     val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace)
     val compaction = CompactionService(llm, memory, threshold = 15)
     val tracker = TokenTracker()
-    val engine = AgentEngine(llm, memory, registry, assembler, compactionService = compaction, tokenTracker = tracker, plugins = plugins)
+    val engine = AgentEngine(llm, memory, registry, assembler, compactionService = compaction, tokenTracker = tracker, plugins = plugins, toolTimeoutMs = config.tools.toolTimeoutMs)
     return AgentStack(engine, memory, tracker, tools, workspace, compaction, plugins)
 }
