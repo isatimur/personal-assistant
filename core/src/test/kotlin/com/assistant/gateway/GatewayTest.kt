@@ -3,6 +3,8 @@ package com.assistant.gateway
 import com.assistant.agent.AgentEngine
 import com.assistant.domain.*
 import io.mockk.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay as coDelay
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
@@ -81,5 +83,27 @@ class GatewayTest {
         coEvery { defaultEngine.process(any(), any()) } returns "ok"
         val gw = Gateway(defaultEngine, mapOf("discord" to mockk()))
         assertEquals("ok", gw.handle(Message("u", "hi", Channel.TELEGRAM)))
+    }
+
+    @Test
+    fun `gateway returns busy message when concurrency limit exceeded`() = runTest {
+        val slowEngine = mockk<AgentEngine>()
+        coEvery { slowEngine.process(any(), any(), any()) } coAnswers {
+            coDelay(500)
+            "ok"
+        }
+
+        // maxConcurrent=1, semaphoreTimeoutMs=50ms so second request times out fast
+        val gw = Gateway(slowEngine, maxConcurrent = 1, semaphoreTimeoutMs = 50L)
+
+        val r1 = async { gw.handle(Message("u1", "first", Channel.TELEGRAM)) }
+        coDelay(10) // let r1 acquire the semaphore first
+        val r2 = async { gw.handle(Message("u2", "second", Channel.TELEGRAM)) }
+
+        val result1 = r1.await()
+        val result2 = r2.await()
+
+        assertEquals("ok", result1)
+        assertTrue(result2.contains("too many") || result2.contains("busy"), "Expected busy message but got: $result2")
     }
 }

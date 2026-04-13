@@ -23,7 +23,8 @@ import java.io.File
     val messaging: AgentMessagingConfig = AgentMessagingConfig(),
     val grpc: GrpcServerConfig = GrpcServerConfig(),
     @SerialName("remote-agents") val remoteAgents: Map<String, String> = emptyMap(),
-    val discovery: String = "static"  // "static" | "filesystem"
+    val discovery: String = "static",  // "static" | "filesystem"
+    @SerialName("max-concurrent") val maxConcurrent: Int = 4
 )
 
 @Serializable data class AppConfig(val telegram: TelegramConfig, val llm: LlmConfig, val memory: MemoryConfig, val tools: ToolsConfig, val embedding: EmbeddingCfg? = null, val heartbeat: HeartbeatConfig = HeartbeatConfig(), val voice: VoiceConfig = VoiceConfig(), val discord: DiscordConfig = DiscordConfig(), val routing: RoutingConfig? = null, val reflection: ReflectionConfig = ReflectionConfig(), val whatsapp: WhatsAppConfig = WhatsAppConfig(), val slack: SlackConfig = SlackConfig(), val webchat: WebChatConfig = WebChatConfig(), val health: HealthConfig = HealthConfig())
