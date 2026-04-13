@@ -13,6 +13,8 @@ import com.assistant.memory.FeedbackStore
 import com.assistant.memory.SqliteMemoryStore
 import com.assistant.ports.EnginePlugin
 import com.assistant.reminder.ReminderManager
+import com.assistant.tools.MetricsTool
+import com.assistant.tools.agent.AskAgentTool
 import com.assistant.tools.knowledge.KnowledgeIngestTool
 import com.assistant.workspace.WorkspaceLoader
 import java.io.File
@@ -55,7 +57,7 @@ fun main() {
         val feedbackPlugin = FeedbackPlugin(feedbackStore, "default")
         activeFeedbackStore = feedbackStore
         val tokenTracker = TokenTracker()
-        val metricsTool = com.assistant.tools.MetricsTool(feedbackStore, tokenTracker, "default")
+        val metricsTool = MetricsTool(feedbackStore, tokenTracker, "default")
         val tools = buildList {
             addAll(if (config.tools.knowledge.enabled) baseTools + KnowledgeIngestTool(memory) else baseTools)
             add(metricsTool)
@@ -94,7 +96,7 @@ fun main() {
 
         val finalStacks = if (routing.messaging.enabled) {
             baseStacks.mapValues { (agentName, stack) ->
-                val allTools = stack.tools + com.assistant.tools.agent.AskAgentTool(bus, agentName, routing.messaging.timeoutMs, routing.messaging.ephemeral)
+                val allTools = stack.tools + AskAgentTool(bus, agentName, routing.messaging.timeoutMs, routing.messaging.ephemeral)
                 val newRegistry = ToolRegistry(allTools)
                 val newAssembler = ContextAssembler(stack.memory, newRegistry, config.memory.windowSize, config.memory.searchLimit, stack.workspace)
                 val newEngine = AgentEngine(llm, stack.memory, newRegistry, newAssembler, compactionService = stack.compaction, tokenTracker = stack.tokenTracker, plugins = stack.plugins)

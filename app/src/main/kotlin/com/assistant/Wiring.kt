@@ -7,8 +7,6 @@ import com.assistant.memory.SqliteMemoryStore
 import com.assistant.mcp.McpServerLoader
 import com.assistant.ports.EnginePlugin
 import com.assistant.ports.ToolPort
-import com.assistant.tools.MetricsTool
-import com.assistant.tools.agent.AskAgentTool
 import com.assistant.tools.email.EmailConfig
 import com.assistant.tools.email.EmailTool
 import com.assistant.tools.filesystem.FileSystemTool
