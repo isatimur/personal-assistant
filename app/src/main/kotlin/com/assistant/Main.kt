@@ -38,10 +38,11 @@ fun main() {
         config.llm.fastModel
     ))
 
+    val healthServer = if (config.health.enabled) {
+        HealthServer(config.health.port).also { it.start() }
+    } else null
+
     val baseTools = buildBaseTools(config, globalDir, pluginLoader)
-    Runtime.getRuntime().addShutdownHook(Thread {
-        baseTools.filterIsInstance<java.io.Closeable>().forEach { runCatching { it.close() } }
-    })
 
     val defaultPlugins: List<EnginePlugin> = listOf(LoggingPlugin())
     lateinit var gateway: Gateway
@@ -162,6 +163,7 @@ fun main() {
 
     startOptionalChannels(config, gateway)
     startWebChat(config, gateway, activeMemory, workspace, activeTokenTracker, globalDir)
+    healthServer?.markReady()
 
     val mainScope = CoroutineScope(Dispatchers.Default)
     val watcher = ConfigWatcher(
@@ -174,5 +176,9 @@ fun main() {
             exitProcess(0)
         }
     )
+    Runtime.getRuntime().addShutdownHook(Thread {
+        healthServer?.stop()
+        baseTools.filterIsInstance<java.io.Closeable>().forEach { runCatching { it.close() } }
+    })
     watcher.start()
 }

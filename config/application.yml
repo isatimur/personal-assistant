@@ -81,6 +81,10 @@ webchat:
   base-path: ""   # Optional path prefix (e.g. /assistant)
   password: ""   # set in secrets.yml: webchat.password: "your-password"
 
+health:
+  enabled: true
+  port: 9090   # GET /health, /health/live, /health/ready
+
 whatsapp:
   enabled: false
   token: ""                # Meta WhatsApp Business Cloud API Bearer token
