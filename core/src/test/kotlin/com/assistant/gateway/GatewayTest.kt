@@ -104,6 +104,6 @@ class GatewayTest {
         val result2 = r2.await()
 
         assertEquals("ok", result1)
-        assertTrue(result2.contains("too many") || result2.contains("busy"), "Expected busy message but got: $result2")
+        assertEquals("I'm currently handling too many requests. Please try again in a moment.", result2)
     }
 }
