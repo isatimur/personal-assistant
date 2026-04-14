@@ -124,16 +124,12 @@ class WebChatAdapter(
                     val sessionId = "WEBCHAT:${UUID.randomUUID()}"
                     val userId = sessionId
 
-                    incoming.consumeEach { frame ->
-                        if (frame !is Frame.Text) return@consumeEach
-                        val raw = frame.readText()
-                        val text = try {
-                            Json.parseToJsonElement(raw).jsonObject["text"]?.jsonPrimitive?.content ?: return@consumeEach
-                        } catch (_: Exception) {
-                            return@consumeEach
-                        }
+                    // Bounded queue — at most 100 unprocessed messages per session
+                    val msgQueue = kotlinx.coroutines.channels.Channel<String>(capacity = 100)
 
-                        scope.launch {
+                    // Single consumer: processes messages one at a time for this session
+                    val consumer = scope.launch {
+                        for (text in msgQueue) {
                             try {
                                 gateway.handle(
                                     Message(sender = userId, text = text, channel = Channel.WEBCHAT)
@@ -144,13 +140,32 @@ class WebChatAdapter(
                                         outgoing.trySend(Frame.Text(jsonToken))
                                     }
                                 }
-                                outgoing.send(Frame.Text("""{"done":true}"""))
+                                outgoing.trySend(Frame.Text("""{"done":true}"""))
                             } catch (e: Exception) {
                                 logger.warning("WebChat error for session $sessionId: ${e.message}")
                                 outgoing.trySend(Frame.Text("""{"error":"Something went wrong"}"""))
                             }
                         }
                     }
+
+                    // Producer: receives frames, drops with rate_limited if queue is full
+                    incoming.consumeEach { frame ->
+                        if (frame !is Frame.Text) return@consumeEach
+                        val raw = frame.readText()
+                        val text = try {
+                            Json.parseToJsonElement(raw).jsonObject["text"]?.jsonPrimitive?.content ?: return@consumeEach
+                        } catch (_: Exception) {
+                            return@consumeEach
+                        }
+                        val sent = msgQueue.trySend(text).isSuccess
+                        if (!sent) {
+                            outgoing.trySend(Frame.Text("""{"error":"rate_limited","message":"Message queue full, please slow down"}"""))
+                        }
+                    }
+
+                    // Connection closed: stop consumer
+                    msgQueue.close()
+                    consumer.cancel()
                 }
 
                 // Protected API routes (token required if password is set)
