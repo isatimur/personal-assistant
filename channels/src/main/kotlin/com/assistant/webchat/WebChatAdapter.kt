@@ -141,6 +141,8 @@ class WebChatAdapter(
                                     }
                                 }
                                 outgoing.trySend(Frame.Text("""{"done":true}"""))
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e  // let coroutine machinery cancel cleanly
                             } catch (e: Exception) {
                                 logger.warning("WebChat error for session $sessionId: ${e.message}")
                                 outgoing.trySend(Frame.Text("""{"error":"Something went wrong"}"""))
