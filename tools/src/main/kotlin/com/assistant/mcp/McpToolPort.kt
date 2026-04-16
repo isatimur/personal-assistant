@@ -30,7 +30,7 @@ class McpToolPort private constructor(
 
     // Circuit breaker state
     @Volatile private var deadUntil: Long = 0L
-    @Volatile private var consecutiveFailures: Int = 0
+    private var consecutiveFailures: Int = 0
 
     override fun commands(): List<CommandSpec> = cachedCommands
 
@@ -61,7 +61,7 @@ class McpToolPort private constructor(
 
     private suspend fun attemptRestart() {
         consecutiveFailures++
-        if (consecutiveFailures > MAX_RESTART_ATTEMPTS) {
+        if (consecutiveFailures >= MAX_RESTART_ATTEMPTS) {
             deadUntil = System.currentTimeMillis() + DEAD_COOLDOWN_MS
             logger.warning("[$serverName] Max restart attempts reached. Cooling down for ${DEAD_COOLDOWN_MS / 1000}s")
             consecutiveFailures = 0

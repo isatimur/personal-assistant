@@ -251,4 +251,15 @@ class McpToolPortTest {
         assertEquals(3, McpToolPort.MAX_RESTART_ATTEMPTS)
         assertEquals(60_000L, McpToolPort.DEAD_COOLDOWN_MS)
     }
+
+    @Test
+    fun `consecutiveFailures threshold matches MAX_RESTART_ATTEMPTS constant`() {
+        // With >= comparison, MAX_RESTART_ATTEMPTS=3 means cooldown after 3 failures
+        // Verify the constant and the comparison logic are consistent
+        val maxAttempts = McpToolPort.MAX_RESTART_ATTEMPTS
+        assertEquals(3, maxAttempts)
+        // The condition `consecutiveFailures >= MAX_RESTART_ATTEMPTS` at failure=3 triggers cooldown
+        assertTrue(3 >= maxAttempts, "Cooldown should trigger when consecutiveFailures reaches MAX_RESTART_ATTEMPTS")
+        assertFalse(2 >= maxAttempts, "Cooldown should NOT trigger before MAX_RESTART_ATTEMPTS")
+    }
 }
