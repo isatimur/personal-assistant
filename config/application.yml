@@ -25,6 +25,7 @@ memory:
 #   base-url: http://localhost:11434
 
 tools:
+  tool-timeout-ms: 120000  # max ms per tool call (coroutine-level); must be >= shell.timeout-seconds*1000 to avoid orphaning shell processes
   shell:
     timeout-seconds: 120
     max-output-chars: 10000
@@ -79,6 +80,10 @@ webchat:
   port: 8080      # HTTP + WebSocket port; open http://localhost:8080 in browser
   base-path: ""   # Optional path prefix (e.g. /assistant)
   password: ""   # set in secrets.yml: webchat.password: "your-password"
+
+health:
+  enabled: true
+  port: 9091   # GET /health, /health/live, /health/ready
 
 whatsapp:
   enabled: false

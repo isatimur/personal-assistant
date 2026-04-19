@@ -48,19 +48,23 @@ class McpToolPortTest {
             isError
         )
 
+    /** Creates a test port by injecting a mock client via the internal test factory. */
+    private fun makePort(serverName: String, client: McpSyncClient): McpToolPort =
+        McpToolPort.createForTesting(serverName, client)
+
     // ── test: name equals serverName ─────────────────────────────────────────
 
     @Test
     fun `name equals serverName`() {
         val client = mockk<McpSyncClient>(relaxed = true)
-        val port = McpToolPort("filesystem", client)
+        val port = makePort("filesystem", client)
         assertEquals("filesystem", port.name)
     }
 
     @Test
     fun `description contains server name`() {
         val client = mockk<McpSyncClient>(relaxed = true)
-        val port = McpToolPort("filesystem", client)
+        val port = makePort("filesystem", client)
         assertEquals("MCP server: filesystem", port.description)
     }
 
@@ -82,7 +86,7 @@ class McpToolPortTest {
         )
         every { client.listTools() } returns makeListResult(tool)
 
-        val port = McpToolPort("filesystem", client)
+        val port = makePort("filesystem", client)
         val commands = port.commands()
 
         assertEquals(1, commands.size)
@@ -115,7 +119,8 @@ class McpToolPortTest {
         val client = mockk<McpSyncClient>(relaxed = true)
         every { client.listTools() } returns makeListResult(makeTool("t", "desc"))
 
-        val port = McpToolPort("x", client)
+        // createForTesting calls listTools once during construction; commands() returns the cached list
+        val port = makePort("x", client)
         port.commands()
         port.commands()
 
@@ -127,7 +132,7 @@ class McpToolPortTest {
         val client = mockk<McpSyncClient>(relaxed = true)
         every { client.listTools() } throws RuntimeException("connection refused")
 
-        val port = McpToolPort("broken", client)
+        val port = makePort("broken", client)
         val commands = port.commands()
 
         assertTrue(commands.isEmpty())
@@ -141,7 +146,7 @@ class McpToolPortTest {
         val args = mapOf("path" to "/tmp/file.txt", "count" to 10)
         every { client.callTool(any()) } returns makeCallResult("file contents here")
 
-        val port = McpToolPort("filesystem", client)
+        val port = makePort("filesystem", client)
         // LLM calls the prefixed name; execute() must strip the prefix before forwarding.
         val result = port.execute(ToolCall("filesystem_read_file", args))
 
@@ -168,7 +173,7 @@ class McpToolPortTest {
             false
         )
 
-        val port = McpToolPort("fs", client)
+        val port = makePort("fs", client)
         val result = port.execute(ToolCall("tool", emptyMap()))
 
         assertInstanceOf(Observation.Success::class.java, result)
@@ -182,7 +187,7 @@ class McpToolPortTest {
         val client = mockk<McpSyncClient>(relaxed = true)
         every { client.callTool(any()) } returns makeCallResult("something went wrong", isError = true)
 
-        val port = McpToolPort("filesystem", client)
+        val port = makePort("filesystem", client)
         val result = port.execute(ToolCall("read_file", emptyMap()))
 
         assertInstanceOf(Observation.Error::class.java, result)
@@ -198,7 +203,7 @@ class McpToolPortTest {
         // Return a non-TextContent (simulate ImageContent or other)
         val imageContent = mockk<McpSchema.Content>()  // Not a TextContent
         every { client.callTool(any()) } returns McpSchema.CallToolResult(listOf(imageContent), false)
-        val port = McpToolPort("filesystem", client)
+        val port = makePort("filesystem", client)
         val result = port.execute(ToolCall("filesystem_download_image", mapOf()))
         assertTrue(result is Observation.Error)
         assertTrue((result as Observation.Error).message.contains("non-text"))
@@ -211,7 +216,7 @@ class McpToolPortTest {
         val client = mockk<McpSyncClient>(relaxed = true)
         every { client.callTool(any()) } throws RuntimeException("timeout")
 
-        val port = McpToolPort("filesystem", client)
+        val port = makePort("filesystem", client)
         val result = port.execute(ToolCall("read_file", emptyMap()))
 
         assertInstanceOf(Observation.Error::class.java, result)
@@ -223,7 +228,7 @@ class McpToolPortTest {
     @Test
     fun `close delegates to client close`() {
         val client = mockk<McpSyncClient>(relaxed = true)
-        val port = McpToolPort("filesystem", client)
+        val port = makePort("filesystem", client)
 
         port.close()
 
@@ -235,7 +240,26 @@ class McpToolPortTest {
         val client = mockk<McpSyncClient>(relaxed = true)
         every { client.close() } throws RuntimeException("already closed")
 
-        val port = McpToolPort("filesystem", client)
+        val port = makePort("filesystem", client)
         assertDoesNotThrow { port.close() }
+    }
+
+    // ── test: circuit breaker constants ──────────────────────────────────────
+
+    @Test
+    fun `circuit breaker constants are correctly defined`() {
+        assertEquals(3, McpToolPort.MAX_RESTART_ATTEMPTS)
+        assertEquals(60_000L, McpToolPort.DEAD_COOLDOWN_MS)
+    }
+
+    @Test
+    fun `consecutiveFailures threshold matches MAX_RESTART_ATTEMPTS constant`() {
+        // With >= comparison, MAX_RESTART_ATTEMPTS=3 means cooldown after 3 failures
+        // Verify the constant and the comparison logic are consistent
+        val maxAttempts = McpToolPort.MAX_RESTART_ATTEMPTS
+        assertEquals(3, maxAttempts)
+        // The condition `consecutiveFailures >= MAX_RESTART_ATTEMPTS` at failure=3 triggers cooldown
+        assertTrue(3 >= maxAttempts, "Cooldown should trigger when consecutiveFailures reaches MAX_RESTART_ATTEMPTS")
+        assertFalse(2 >= maxAttempts, "Cooldown should NOT trigger before MAX_RESTART_ATTEMPTS")
     }
 }

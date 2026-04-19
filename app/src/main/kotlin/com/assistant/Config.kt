@@ -23,10 +23,11 @@ import java.io.File
     val messaging: AgentMessagingConfig = AgentMessagingConfig(),
     val grpc: GrpcServerConfig = GrpcServerConfig(),
     @SerialName("remote-agents") val remoteAgents: Map<String, String> = emptyMap(),
-    val discovery: String = "static"  // "static" | "filesystem"
+    val discovery: String = "static",  // "static" | "filesystem"
+    @SerialName("max-concurrent") val maxConcurrent: Int = 4
 )
 
-@Serializable data class AppConfig(val telegram: TelegramConfig, val llm: LlmConfig, val memory: MemoryConfig, val tools: ToolsConfig, val embedding: EmbeddingCfg? = null, val heartbeat: HeartbeatConfig = HeartbeatConfig(), val voice: VoiceConfig = VoiceConfig(), val discord: DiscordConfig = DiscordConfig(), val routing: RoutingConfig? = null, val reflection: ReflectionConfig = ReflectionConfig(), val whatsapp: WhatsAppConfig = WhatsAppConfig(), val slack: SlackConfig = SlackConfig(), val webchat: WebChatConfig = WebChatConfig())
+@Serializable data class AppConfig(val telegram: TelegramConfig, val llm: LlmConfig, val memory: MemoryConfig, val tools: ToolsConfig, val embedding: EmbeddingCfg? = null, val heartbeat: HeartbeatConfig = HeartbeatConfig(), val voice: VoiceConfig = VoiceConfig(), val discord: DiscordConfig = DiscordConfig(), val routing: RoutingConfig? = null, val reflection: ReflectionConfig = ReflectionConfig(), val whatsapp: WhatsAppConfig = WhatsAppConfig(), val slack: SlackConfig = SlackConfig(), val webchat: WebChatConfig = WebChatConfig(), val health: HealthConfig = HealthConfig())
 @Serializable data class TelegramConfig(val token: String, @SerialName("timeout-ms") val timeoutMs: Long = 120_000)
 @Serializable data class LlmConfig(val provider: String, val model: String, @SerialName("api-key") val apiKey: String? = null, @SerialName("base-url") val baseUrl: String? = null, @SerialName("fast-model") val fastModel: String? = null)
 @Serializable data class MemoryConfig(@SerialName("db-path") val dbPath: String, @SerialName("window-size") val windowSize: Int, @SerialName("search-limit") val searchLimit: Int = 5)
@@ -43,7 +44,18 @@ import java.io.File
 @Serializable data class DiscordConfig(val token: String = "", val enabled: Boolean = false)
 @Serializable data class HttpToolConfig(val enabled: Boolean = true)
 @Serializable data class KnowledgeConfig(val enabled: Boolean = false)
-@Serializable data class ToolsConfig(val shell: ShellConfig = ShellConfig(), val web: WebConfig = WebConfig(), val email: EmailToolConfig = EmailToolConfig(), val filesystem: FileSystemConfig = FileSystemConfig(), val github: GitHubConfig = GitHubConfig(), val jira: JiraConfig = JiraConfig(), val linear: LinearConfig = LinearConfig(), val http: HttpToolConfig = HttpToolConfig(), val knowledge: KnowledgeConfig = KnowledgeConfig())
+@Serializable data class ToolsConfig(
+    val shell: ShellConfig = ShellConfig(),
+    val web: WebConfig = WebConfig(),
+    val email: EmailToolConfig = EmailToolConfig(),
+    val filesystem: FileSystemConfig = FileSystemConfig(),
+    val github: GitHubConfig = GitHubConfig(),
+    val jira: JiraConfig = JiraConfig(),
+    val linear: LinearConfig = LinearConfig(),
+    val http: HttpToolConfig = HttpToolConfig(),
+    val knowledge: KnowledgeConfig = KnowledgeConfig(),
+    @SerialName("tool-timeout-ms") val toolTimeoutMs: Long = 30_000L
+)
 @Serializable data class ShellConfig(@SerialName("timeout-seconds") val timeoutSeconds: Long = 30, @SerialName("max-output-chars") val maxOutputChars: Int = 10_000)
 @Serializable data class WebConfig(@SerialName("max-content-chars") val maxContentChars: Int = 8_000, @SerialName("search-provider") val searchProvider: String = "duckduckgo", @SerialName("search-api-key") val searchApiKey: String = "")
 @Serializable data class EmailToolConfig(val enabled: Boolean = false, @SerialName("imap-host") val imapHost: String = "", @SerialName("imap-port") val imapPort: Int = 993, @SerialName("smtp-host") val smtpHost: String = "", @SerialName("smtp-port") val smtpPort: Int = 587, val username: String = "", val password: String = "")
@@ -71,6 +83,11 @@ import java.io.File
     val port: Int = 8080,
     @SerialName("base-path") val basePath: String = "",
     val password: String = ""
+)
+
+@Serializable data class HealthConfig(
+    val enabled: Boolean = true,
+    val port: Int = 9091
 )
 
 // Secrets overlay
