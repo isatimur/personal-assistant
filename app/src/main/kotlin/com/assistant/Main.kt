@@ -100,7 +100,7 @@ fun main() {
                 val allTools = stack.tools + AskAgentTool(bus, agentName, routing.messaging.timeoutMs, routing.messaging.ephemeral)
                 val newRegistry = ToolRegistry(allTools)
                 val newAssembler = ContextAssembler(stack.memory, newRegistry, config.memory.windowSize, config.memory.searchLimit, stack.workspace)
-                val newEngine = AgentEngine(llm, stack.memory, newRegistry, newAssembler, compactionService = stack.compaction, tokenTracker = stack.tokenTracker, plugins = stack.plugins)
+                val newEngine = AgentEngine(llm, stack.memory, newRegistry, newAssembler, compactionService = stack.compaction, tokenTracker = stack.tokenTracker, plugins = stack.plugins, toolTimeoutMs = config.tools.toolTimeoutMs)
                 stack.copy(engine = newEngine)
             }
         } else baseStacks

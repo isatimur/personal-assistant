@@ -140,7 +140,7 @@ class WebChatAdapter(
                                         outgoing.trySend(Frame.Text(jsonToken))
                                     }
                                 }
-                                outgoing.trySend(Frame.Text("""{"done":true}"""))
+                                outgoing.send(Frame.Text("""{"done":true}"""))
                             } catch (e: kotlinx.coroutines.CancellationException) {
                                 throw e  // let coroutine machinery cancel cleanly
                             } catch (e: Exception) {
