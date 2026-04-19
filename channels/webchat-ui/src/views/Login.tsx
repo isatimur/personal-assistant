@@ -22,7 +22,7 @@ export default function Login() {
   return (
     <div className={styles.page}>
       <form className={styles.card} onSubmit={handleSubmit}>
-        <h1 className={styles.title}>Assistant</h1>
+        <h1 className={styles.title}><span className={styles.titleDot} />Assistant</h1>
         <p className={styles.sub}>Enter your password to continue</p>
         <input
           className={styles.input}

@@ -11,44 +11,62 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
-// Minimal markdown: wrap code blocks, bold, newlines
+// Markdown: fenced code blocks, inline code, bold, italic, newlines
 function renderMarkdown(text: string): string {
-  // Replace fenced code blocks first (so inner content isn't markdown-processed)
   let remaining = text.replace(/```([^`]*?)```/gs, (_, inner) => {
-    const lang = inner.match(/^[^\n]*/)?.[0] ?? ''
+    const lang = inner.match(/^[^\n]*/)?.[0]?.trim() ?? ''
     const code = inner.replace(/^[^\n]*\n?/, '')
-    return `<pre><code>${escapeHtml(code)}</code></pre>`
+    const langAttr = lang ? ` data-lang="${escapeHtml(lang)}"` : ''
+    return `<pre${langAttr}><code>${escapeHtml(code)}</code></pre>`
   })
 
-  // For the remaining text, escape HTML then apply inline markdown
-  // Split by the pre/code blocks we just created
-  const result = remaining
-    .split(/(<pre><code>[\s\S]*?<\/code><\/pre>)/g)
+  return remaining
+    .split(/(<pre[^>]*><code>[\s\S]*?<\/code><\/pre>)/g)
     .map((part, i) => {
-      if (i % 2 === 1) return part // already processed code block
+      if (i % 2 === 1) return part
       return escapeHtml(part)
         .replace(/`([^`]+)`/g, '<code>$1</code>')
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
         .replace(/\n/g, '<br/>')
     })
     .join('')
-
-  return result
 }
 
 interface Msg { role: 'user' | 'bot'; id: number; text: string }
 interface Session { id: string; messages: number; lastActivity: number }
+
+function TypingDots() {
+  return (
+    <div className={styles.typingDots}>
+      <span /><span /><span />
+    </div>
+  )
+}
 
 export default function Chat() {
   const [sessions, setSessions] = useState<Session[]>([])
   const [messages, setMessages] = useState<Msg[]>([])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  const [waitingForFirstToken, setWaitingForFirstToken] = useState(false)
   const wsRef = useRef<WebSocket | null>(null)
   const chatRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const botTextRef = useRef('')
   const mountedRef = useRef(true)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const scrollToBottom = () => {
+    setTimeout(() => { chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: 'smooth' }) }, 0)
+  }
+
+  const autoResize = () => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = Math.min(el.scrollHeight, 140) + 'px'
+  }
 
   const connect = useCallback(() => {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -59,6 +77,7 @@ export default function Chat() {
       try {
         const msg = JSON.parse(ev.data)
         if (msg.token !== undefined) {
+          setWaitingForFirstToken(false)
           botTextRef.current += msg.token
           setMessages(prev => {
             const last = prev[prev.length - 1]
@@ -67,17 +86,20 @@ export default function Chat() {
             }
             return [...prev, { role: 'bot', id: Date.now(), text: botTextRef.current }]
           })
-          setTimeout(() => { chatRef.current?.scrollTo(0, chatRef.current.scrollHeight) }, 0)
+          scrollToBottom()
         } else if (msg.done) {
           botTextRef.current = ''
           setSending(false)
+          setWaitingForFirstToken(false)
         } else if (msg.error) {
-          setMessages(prev => [...prev, { role: 'bot', id: Date.now(), text: `⚠️ ${escapeHtml(String(msg.error))}` }])
+          setMessages(prev => [...prev, { role: 'bot', id: Date.now(), text: `Error: ${String(msg.error)}` }])
           setSending(false)
+          setWaitingForFirstToken(false)
         }
       } catch {
-        setMessages(prev => [...prev, { role: 'bot', id: Date.now(), text: '⚠️ Received invalid message from server' }])
+        setMessages(prev => [...prev, { role: 'bot', id: Date.now(), text: 'Received invalid message from server' }])
         setSending(false)
+        setWaitingForFirstToken(false)
       }
     }
 
@@ -108,8 +130,10 @@ export default function Chat() {
     wsRef.current.send(JSON.stringify({ text }))
     setInput('')
     setSending(true)
+    setWaitingForFirstToken(true)
     botTextRef.current = ''
-    setTimeout(() => { chatRef.current?.scrollTo(0, chatRef.current.scrollHeight) }, 0)
+    if (textareaRef.current) textareaRef.current.style.height = 'auto'
+    scrollToBottom()
   }
 
   return (
@@ -118,7 +142,7 @@ export default function Chat() {
         <div className={styles.sessionsHeader}>Sessions</div>
         {sessions.map(s => (
           <div key={s.id} className={styles.sessionItem}>
-            <span className={styles.sessionId}>{s.id.slice(0, 20)}…</span>
+            <span className={styles.sessionId}>{s.id.replace(/^WEBCHAT:/, '').slice(0, 18)}…</span>
             <span className={styles.sessionMeta}>{s.messages} msgs</span>
           </div>
         ))}
@@ -135,17 +159,29 @@ export default function Chat() {
               )}
             </div>
           ))}
+          {waitingForFirstToken && <TypingDots />}
         </div>
         <div className={styles.footer}>
           <textarea
+            ref={textareaRef}
             className={styles.input}
             value={input}
-            onChange={e => setInput(e.target.value)}
+            onChange={e => { setInput(e.target.value); autoResize() }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
             placeholder="Message… (Shift+Enter for newline)"
             rows={1}
           />
-          <button className={styles.sendBtn} onClick={send} disabled={sending}>Send</button>
+          <button
+            className={styles.sendBtn}
+            onClick={send}
+            disabled={sending}
+            aria-label="Send message"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13" />
+              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+            </svg>
+          </button>
         </div>
       </div>
     </div>

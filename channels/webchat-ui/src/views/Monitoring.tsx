@@ -12,10 +12,34 @@ function Card({ label, value }: { label: string; value: number }) {
   )
 }
 
+function SkeletonCards() {
+  return (
+    <>
+      <div className={`${styles.skeletonCards} ${styles.skeleton}`}>
+        {[0,1,2,3].map(i => (
+          <div key={i} className={styles.skeletonCard}>
+            <div className={styles.skeletonBar} />
+            <div className={styles.skeletonValue} />
+          </div>
+        ))}
+      </div>
+      <div className={`${styles.skeletonChartBox} ${styles.skeleton}`}>
+        <div className={styles.skeletonChartInner} />
+      </div>
+    </>
+  )
+}
+
 export default function Monitoring() {
   const [metrics, setMetrics] = useState<Metrics | null>(null)
+  const [loading, setLoading] = useState(true)
 
-  useEffect(() => { getMetrics().then(setMetrics).catch(() => {}) }, [])
+  useEffect(() => {
+    getMetrics()
+      .then(setMetrics)
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
 
   const chartData = metrics ? [
     { name: 'Input', tokens: metrics.inputTokens },
@@ -25,7 +49,9 @@ export default function Monitoring() {
   return (
     <div className={styles.page}>
       <h2 className={styles.title}>Monitoring</h2>
-      {metrics && (
+      {loading ? (
+        <SkeletonCards />
+      ) : metrics ? (
         <>
           <div className={styles.cards}>
             <Card label="Total Tokens" value={metrics.totalTokens} />
@@ -36,16 +62,39 @@ export default function Monitoring() {
           <div className={styles.chart}>
             <div className={styles.chartTitle}>Token Breakdown</div>
             <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="name" stroke="var(--muted)" tick={{ fill: 'var(--muted)', fontSize: 12 }} />
-                <YAxis stroke="var(--muted)" tick={{ fill: 'var(--muted)', fontSize: 12 }} />
-                <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px', color: 'var(--text)' }} />
-                <Bar dataKey="tokens" fill="var(--accent)" radius={[4, 4, 0, 0]} />
+              <BarChart data={chartData} barCategoryGap="40%">
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                <XAxis
+                  dataKey="name"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'var(--muted)', fontSize: 12 }}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: 'var(--muted)', fontSize: 12 }}
+                  width={50}
+                />
+                <Tooltip
+                  cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                  contentStyle={{
+                    background: 'var(--surface-solid)',
+                    border: '1px solid var(--border-strong)',
+                    borderRadius: '10px',
+                    color: 'var(--text)',
+                    fontSize: '13px',
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+                  }}
+                  labelStyle={{ color: 'var(--muted)', marginBottom: 4 }}
+                />
+                <Bar dataKey="tokens" fill="var(--accent)" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </>
+      ) : (
+        <p style={{ color: 'var(--muted)', fontSize: 13 }}>No metrics available yet.</p>
       )}
     </div>
   )
