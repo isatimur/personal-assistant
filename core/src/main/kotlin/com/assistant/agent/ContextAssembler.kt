@@ -23,8 +23,13 @@ class ContextAssembler(
 
     private val frozenContexts = ConcurrentHashMap<String, FrozenContext>()
 
+    fun invalidate(sessionId: String) { frozenContexts.remove(sessionId) }
+
     suspend fun build(session: Session, currentMessage: Message): List<ChatMessage> {
-        val frozen = frozenContexts.getOrPut(session.id) { buildFrozenContext(session) }
+        val frozen = frozenContexts[session.id] ?: run {
+            val built = buildFrozenContext(session)
+            frozenContexts.putIfAbsent(session.id, built) ?: built
+        }
 
         data class PerMessageCtx(val history: List<Message>, val relevant: List<String>)
         val perMsg = coroutineScope {
@@ -71,6 +76,7 @@ class ContextAssembler(
             val s  = async { workspace.loadSoul() }
             val u  = async { workspace.loadUser() }
             val sk = async { workspace.loadSkillManifest() }
+            // facts frozen intentionally — mid-session writes appear in the next session's prompt
             val f  = async { memory.facts(session.userId) }
             val ap = async { workspace.loadAgentProfiles() }
             Ctx(b.await(), i.await(), s.await(), u.await(), sk.await(), f.await(), ap.await())
