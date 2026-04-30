@@ -10,6 +10,15 @@ import kotlinx.coroutines.withContext
 data class AgentIdentity(val name: String, val emoji: String, val vibe: String)
 data class SkillEntry(val name: String, val description: String, val body: String)
 
+enum class SkillType { PROSE, EXECUTABLE }
+
+data class SkillManifestEntry(
+    val name: String,
+    val description: String,
+    val type: SkillType,
+    val fileName: String
+)
+
 class WorkspaceLoader(
     val workspaceDir: File = File(System.getProperty("user.home"), ".assistant"),
     private val fallbackDir: File? = null
@@ -78,6 +87,49 @@ class WorkspaceLoader(
             )
         }
         if (skills.isNotEmpty()) skills else fallback?.loadSkills() ?: emptyList()
+    }
+
+    suspend fun loadSkillManifest(): List<SkillManifestEntry> = withContext(Dispatchers.IO) {
+        val dir = File(workspaceDir, "skills")
+        if (!dir.exists() || !dir.isDirectory) return@withContext fallback?.loadSkillManifest() ?: emptyList()
+        val entries = dir.listFiles { f -> f.isFile && (f.name.endsWith(".md") || f.name.endsWith(".sh") || f.name.endsWith(".py")) }
+            ?.sortedBy { it.name }
+            ?.mapNotNull { file ->
+                when {
+                    file.name.endsWith(".md") -> parseManifestFromMd(file)
+                    else -> parseManifestFromScript(file)
+                }
+            }
+            ?: emptyList()
+        if (entries.isNotEmpty()) entries else fallback?.loadSkillManifest() ?: emptyList()
+    }
+
+    private fun parseManifestFromMd(file: File): SkillManifestEntry? {
+        val fm = parseFrontmatter(file.readText())
+        val enabled = fm.meta["enabled"]?.lowercase() != "false"
+        if (!enabled) return null
+        val name = fm.meta["name"] ?: file.nameWithoutExtension
+        val description = fm.meta["description"] ?: ""
+        return SkillManifestEntry(name, description, SkillType.PROSE, file.name)
+    }
+
+    private fun parseManifestFromScript(file: File): SkillManifestEntry? {
+        val meta = mutableMapOf<String, String>()
+        file.bufferedReader().useLines { lines ->
+            lines.take(15).forEach { line ->
+                val stripped = line.trimStart().removePrefix("#").trim()
+                val colon = stripped.indexOf(':')
+                if (colon < 0) return@forEach
+                val key = stripped.substring(0, colon).trim()
+                val value = stripped.substring(colon + 1).trim()
+                if (key in listOf("name", "description", "triggers", "enabled")) meta[key] = value
+            }
+        }
+        val enabled = meta["enabled"]?.lowercase() != "false"
+        if (!enabled) return null
+        val name = meta["name"] ?: file.nameWithoutExtension
+        val description = meta["description"] ?: ""
+        return SkillManifestEntry(name, description, SkillType.EXECUTABLE, file.name)
     }
 
     suspend fun loadUser(): String? = withContext(Dispatchers.IO) {

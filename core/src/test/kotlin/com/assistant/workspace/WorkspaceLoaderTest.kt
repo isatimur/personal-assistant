@@ -198,4 +198,94 @@ class WorkspaceLoaderTest {
         val loader = WorkspaceLoader(agent, fallbackDir = global)
         assertEquals("agent soul", loader.loadSoul())
     }
+
+    @Test
+    fun `loadSkillManifest falls back to global skills when agent dir has none`() = runTest {
+        val global = File(tmpDir, "global").also { it.mkdirs() }
+        val agent  = File(tmpDir, "agent").also { it.mkdirs() }
+        val globalSkills = File(global, "skills").also { it.mkdirs() }
+        File(globalSkills, "deploy.md").writeText("---\nname: Deploy\ndescription: Deploy app\nenabled: true\n---\nbody")
+        val loader = WorkspaceLoader(agent, fallbackDir = global)
+        val entries = loader.loadSkillManifest()
+        assertEquals(1, entries.size)
+        assertEquals("Deploy", entries[0].name)
+    }
+
+    // ── loadSkillManifest ─────────────────────────────────────────────────────
+
+    @Test
+    fun `loadSkillManifest returns PROSE entry for md skill`() = runTest {
+        val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
+        File(skillsDir, "deploy.md").writeText(
+            "---\nname: Deploy to prod\ndescription: Ships the JAR\nenabled: true\n---\nFull body here"
+        )
+        val entries = WorkspaceLoader(tmpDir).loadSkillManifest()
+        assertEquals(1, entries.size)
+        assertEquals("Deploy to prod", entries[0].name)
+        assertEquals("Ships the JAR", entries[0].description)
+        assertEquals(SkillType.PROSE, entries[0].type)
+        assertEquals("deploy.md", entries[0].fileName)
+    }
+
+    @Test
+    fun `loadSkillManifest returns EXECUTABLE entry for sh skill`() = runTest {
+        val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
+        File(skillsDir, "sync.sh").writeText(
+            "#!/usr/bin/env bash\n# name: Sync configs\n# description: Rsyncs dotfiles\n# triggers: sync\necho done"
+        )
+        val entries = WorkspaceLoader(tmpDir).loadSkillManifest()
+        assertEquals(1, entries.size)
+        assertEquals("Sync configs", entries[0].name)
+        assertEquals("Rsyncs dotfiles", entries[0].description)
+        assertEquals(SkillType.EXECUTABLE, entries[0].type)
+        assertEquals("sync.sh", entries[0].fileName)
+    }
+
+    @Test
+    fun `loadSkillManifest returns EXECUTABLE entry for py skill`() = runTest {
+        val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
+        File(skillsDir, "analyze.py").writeText(
+            "#!/usr/bin/env python3\n# name: Analyze logs\n# description: Parses log files\nprint('done')"
+        )
+        val entries = WorkspaceLoader(tmpDir).loadSkillManifest()
+        assertEquals(1, entries.size)
+        assertEquals("Analyze logs", entries[0].name)
+        assertEquals(SkillType.EXECUTABLE, entries[0].type)
+        assertEquals("analyze.py", entries[0].fileName)
+    }
+
+    @Test
+    fun `loadSkillManifest excludes disabled md skills`() = runTest {
+        val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
+        File(skillsDir, "off.md").writeText("---\nname: Off\ndescription: Disabled\nenabled: false\n---\nbody")
+        File(skillsDir, "on.md").writeText("---\nname: On\ndescription: Enabled\nenabled: true\n---\nbody")
+        val entries = WorkspaceLoader(tmpDir).loadSkillManifest()
+        assertEquals(1, entries.size)
+        assertEquals("On", entries[0].name)
+    }
+
+    @Test
+    fun `loadSkillManifest excludes disabled sh skills`() = runTest {
+        val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
+        File(skillsDir, "off.sh").writeText("#!/bin/bash\n# name: Off Script\n# description: Disabled\n# enabled: false\necho done")
+        File(skillsDir, "on.sh").writeText("#!/bin/bash\n# name: On Script\n# description: Enabled\necho done")
+        val entries = WorkspaceLoader(tmpDir).loadSkillManifest()
+        assertEquals(1, entries.size)
+        assertEquals("On Script", entries[0].name)
+    }
+
+    @Test
+    fun `loadSkillManifest does not include skill body`() = runTest {
+        val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
+        File(skillsDir, "big.md").writeText("---\nname: Big\ndescription: Desc\n---\nVery long body content here")
+        val entries = WorkspaceLoader(tmpDir).loadSkillManifest()
+        assertEquals(1, entries.size)
+        // SkillManifestEntry has no body field — just verifying the type
+        assertFalse(entries[0] is SkillEntry)
+    }
+
+    @Test
+    fun `loadSkillManifest returns empty list when skills dir absent`() = runTest {
+        assertTrue(WorkspaceLoader(tmpDir).loadSkillManifest().isEmpty())
+    }
 }
