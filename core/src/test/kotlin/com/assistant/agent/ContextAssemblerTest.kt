@@ -48,16 +48,16 @@ class ContextAssemblerTest {
     }
 
     @Test
-    fun `relevant chunks from search are included in system prompt`() = runTest {
+    fun `relevant chunks from search are included in messages`() = runTest {
         emptyMemory()
         coEvery { memory.search(any(), any(), any()) } returns listOf("We discussed Kotlin last week")
         every { registry.describe() } returns ""
 
         val assembler = ContextAssembler(memory, registry, 10, searchLimit = 5)
         val messages = assembler.build(Session("s1", "user1", Channel.TELEGRAM), Message("user1", "remind me", Channel.TELEGRAM))
-        val system = messages.first().content
-        assertTrue(system.contains("Relevant past context"))
-        assertTrue(system.contains("We discussed Kotlin last week"))
+        val allContent = messages.joinToString("\n") { it.content }
+        assertTrue(allContent.contains("Relevant past context"), "Relevant past context should appear somewhere in messages")
+        assertTrue(allContent.contains("We discussed Kotlin last week"), "Search result should appear in messages")
     }
 
     @Test
@@ -95,12 +95,12 @@ class ContextAssemblerTest {
     }
 
     @Test
-    fun `skills appear in system prompt`(@TempDir tmpDir: File) = runTest {
+    fun `skill name and description appear in system prompt as manifest`(@TempDir tmpDir: File) = runTest {
         emptyMemory()
         every { registry.describe() } returns ""
         val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
         File(skillsDir, "github.md").writeText(
-            "---\nname: github\nenabled: true\ndescription: GitHub\n---\nUse gh CLI for GitHub operations."
+            "---\nname: github\nenabled: true\ndescription: GitHub ops via gh CLI\n---\nUse gh CLI for GitHub operations."
         )
 
         val workspace = WorkspaceLoader(tmpDir)
@@ -110,8 +110,9 @@ class ContextAssemblerTest {
             Message("user1", "hi", Channel.TELEGRAM)
         ).first().content
 
-        assertTrue(system.contains("github"), "Skill name should appear in system prompt")
-        assertTrue(system.contains("Use gh CLI for GitHub operations."), "Skill body should appear")
+        assertTrue(system.contains("github"), "Skill name should appear")
+        assertTrue(system.contains("GitHub ops via gh CLI"), "Skill description should appear")
+        assertFalse(system.contains("Use gh CLI for GitHub operations."), "Skill body must NOT appear in manifest mode")
     }
 
     @Test
@@ -156,7 +157,7 @@ class ContextAssemblerTest {
     }
 
     @Test
-    fun `matched agent profile appears in system prompt`(@TempDir tmpDir: File) = runTest {
+    fun `matched agent profile content appears in messages`(@TempDir tmpDir: File) = runTest {
         emptyMemory()
         every { registry.describe() } returns ""
         val agentsDir = File(tmpDir, "agents").also { it.mkdirs() }
@@ -166,13 +167,13 @@ class ContextAssemblerTest {
 
         val workspace = WorkspaceLoader(tmpDir)
         val assembler = ContextAssembler(memory, registry, 10, workspace = workspace)
-        val system = assembler.build(
+        val messages = assembler.build(
             Session("s1", "user1", Channel.TELEGRAM),
             Message("user1", "research Kotlin coroutines", Channel.TELEGRAM)
-        ).first().content
+        )
 
-        assertTrue(system.contains("Active Agent: Researcher"), "Active agent header should appear")
-        assertTrue(system.contains("You are an expert researcher."), "Agent extension should appear")
+        val allContent = messages.joinToString("\n") { it.content }
+        assertTrue(allContent.contains("You are an expert researcher."), "Agent extension should appear somewhere in messages")
     }
 
     @Test
@@ -186,12 +187,13 @@ class ContextAssemblerTest {
 
         val workspace = WorkspaceLoader(tmpDir)
         val assembler = ContextAssembler(memory, registry, 10, workspace = workspace)
-        val system = assembler.build(
+        val messages = assembler.build(
             Session("s1", "user1", Channel.TELEGRAM),
             Message("user1", "hello world", Channel.TELEGRAM)
-        ).first().content
+        )
 
-        assertFalse(system.contains("Active Agent:"), "No profile should be injected for non-matching message")
+        val allContent = messages.joinToString("\n") { it.content }
+        assertFalse(allContent.contains("Researcher extension."), "No profile should be injected for non-matching message")
     }
 
     @Test
@@ -224,5 +226,77 @@ class ContextAssemblerTest {
         )
 
         assertNull(messages.last().imageUrl)
+    }
+
+    // ── frozen prompt cache ───────────────────────────────────────────────────
+
+    @Test
+    fun `workspace files loaded only once for same session`(@TempDir tmpDir: File) = runTest {
+        emptyMemory()
+        every { registry.describe() } returns ""
+        val workspaceMock = mockk<WorkspaceLoader>(relaxed = true)
+        coEvery { workspaceMock.loadBootstrap() } returns null
+        coEvery { workspaceMock.loadIdentity() } returns null
+        coEvery { workspaceMock.loadSoul() } returns null
+        coEvery { workspaceMock.loadUser() } returns null
+        coEvery { workspaceMock.loadSkillManifest() } returns emptyList()
+        coEvery { workspaceMock.loadAgentProfiles() } returns emptyList()
+
+        val assembler = ContextAssembler(memory, registry, 10, workspace = workspaceMock)
+        val session = Session("s-cache", "user1", Channel.TELEGRAM)
+        val msg = Message("user1", "hi", Channel.TELEGRAM)
+
+        assembler.build(session, msg)
+        assembler.build(session, msg)
+
+        coVerify(exactly = 1) { workspaceMock.loadSoul() }
+        coVerify(exactly = 1) { workspaceMock.loadUser() }
+        coVerify(exactly = 1) { workspaceMock.loadSkillManifest() }
+    }
+
+    @Test
+    fun `different sessions each trigger a workspace load`(@TempDir tmpDir: File) = runTest {
+        emptyMemory()
+        every { registry.describe() } returns ""
+        val workspaceMock = mockk<WorkspaceLoader>(relaxed = true)
+        coEvery { workspaceMock.loadBootstrap() } returns null
+        coEvery { workspaceMock.loadIdentity() } returns null
+        coEvery { workspaceMock.loadSoul() } returns null
+        coEvery { workspaceMock.loadUser() } returns null
+        coEvery { workspaceMock.loadSkillManifest() } returns emptyList()
+        coEvery { workspaceMock.loadAgentProfiles() } returns emptyList()
+
+        val assembler = ContextAssembler(memory, registry, 10, workspace = workspaceMock)
+        val msg = Message("user1", "hi", Channel.TELEGRAM)
+
+        assembler.build(Session("s-1", "user1", Channel.TELEGRAM), msg)
+        assembler.build(Session("s-2", "user1", Channel.TELEGRAM), msg)
+
+        coVerify(exactly = 2) { workspaceMock.loadSoul() }
+    }
+
+    @Test
+    fun `memory search and history still called on every build`(@TempDir tmpDir: File) = runTest {
+        every { registry.describe() } returns ""
+        val workspaceMock = mockk<WorkspaceLoader>(relaxed = true)
+        coEvery { workspaceMock.loadBootstrap() } returns null
+        coEvery { workspaceMock.loadIdentity() } returns null
+        coEvery { workspaceMock.loadSoul() } returns null
+        coEvery { workspaceMock.loadUser() } returns null
+        coEvery { workspaceMock.loadSkillManifest() } returns emptyList()
+        coEvery { workspaceMock.loadAgentProfiles() } returns emptyList()
+        coEvery { memory.facts(any()) } returns emptyList()
+        coEvery { memory.history(any(), any()) } returns emptyList()
+        coEvery { memory.search(any(), any(), any()) } returns emptyList()
+
+        val assembler = ContextAssembler(memory, registry, 10, workspace = workspaceMock)
+        val session = Session("s-cache2", "user1", Channel.TELEGRAM)
+        val msg = Message("user1", "hi", Channel.TELEGRAM)
+
+        assembler.build(session, msg)
+        assembler.build(session, msg)
+
+        coVerify(exactly = 2) { memory.history(any(), any()) }
+        coVerify(exactly = 2) { memory.search(any(), any(), any()) }
     }
 }
