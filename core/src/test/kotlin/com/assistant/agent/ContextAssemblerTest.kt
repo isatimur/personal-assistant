@@ -61,8 +61,10 @@ class ContextAssemblerTest {
     }
 
     @Test
-    fun `build runs facts, history, search, and workspace concurrently`() = runTest {
-        // Each call delays 100 ms; sequential would take ~300+ ms, parallel ~100 ms
+    fun `build runs history and search concurrently`() = runTest {
+        // facts is frozen in buildFrozenContext; history and search run in parallel per-message.
+        // Sequential: facts(100ms) + history(100ms) + search(100ms) = ~300ms
+        // Actual: facts(100ms) then [history+search in parallel](100ms) = ~200ms
         coEvery { memory.facts(any()) }           coAnswers { delay(100); emptyList() }
         coEvery { memory.history(any(), any()) }  coAnswers { delay(100); emptyList() }
         coEvery { memory.search(any(), any(), any()) } coAnswers { delay(100); emptyList() }
@@ -249,9 +251,12 @@ class ContextAssemblerTest {
         assembler.build(session, msg)
         assembler.build(session, msg)
 
+        coVerify(exactly = 1) { workspaceMock.loadBootstrap() }
+        coVerify(exactly = 1) { workspaceMock.loadIdentity() }
         coVerify(exactly = 1) { workspaceMock.loadSoul() }
         coVerify(exactly = 1) { workspaceMock.loadUser() }
         coVerify(exactly = 1) { workspaceMock.loadSkillManifest() }
+        coVerify(exactly = 1) { workspaceMock.loadAgentProfiles() }
     }
 
     @Test
@@ -298,5 +303,6 @@ class ContextAssemblerTest {
 
         coVerify(exactly = 2) { memory.history(any(), any()) }
         coVerify(exactly = 2) { memory.search(any(), any(), any()) }
+        coVerify(exactly = 1) { memory.facts(any()) }
     }
 }
