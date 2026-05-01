@@ -24,8 +24,10 @@ import com.assistant.tts.OpenAiTtsProvider
 import com.assistant.webchat.AgentInfo
 import com.assistant.webchat.WebChatAdapter
 import com.assistant.whatsapp.WhatsAppAdapter
+import com.assistant.agent.SkillExtractionPlugin
 import com.assistant.tools.MetricsTool
 import com.assistant.tools.agent.AskAgentTool
+import com.assistant.tools.skill.SkillTool
 import com.assistant.tools.email.EmailConfig
 import com.assistant.tools.email.EmailTool
 import com.assistant.tools.filesystem.FileSystemTool
@@ -64,19 +66,24 @@ fun buildAgentEngine(
     baseTools: List<ToolPort>,
     embeddingPort: LangChain4jEmbeddingProvider?,
     globalDir: File,
+    scope: CoroutineScope,
     plugins: List<EnginePlugin> = emptyList()
 ): AgentStack {
     val agentDir = File(globalDir, "agents/$agentName").also { it.mkdirs() }
     val dbPath = File(agentDir, "memory.db").absolutePath
     val memory = SqliteMemoryStore(dbPath, embeddingPort).also { it.init() }
-    val tools = if (config.tools.knowledge.enabled) baseTools + KnowledgeIngestTool(memory) else baseTools
+    val workspace = WorkspaceLoader(agentDir, fallbackDir = globalDir, consolidationLlm = llm)
+    val allPlugins = plugins + SkillExtractionPlugin(llm, memory, workspace, scope)
+    val tools = buildList {
+        addAll(if (config.tools.knowledge.enabled) baseTools + KnowledgeIngestTool(memory) else baseTools)
+        add(SkillTool(workspace))
+    }
     val registry = ToolRegistry(tools)
-    val workspace = WorkspaceLoader(agentDir, fallbackDir = globalDir)
     val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace)
     val compaction = CompactionService(llm, memory, threshold = 15)
     val tracker = TokenTracker()
-    val engine = AgentEngine(llm, memory, registry, assembler, compactionService = compaction, tokenTracker = tracker, plugins = plugins)
-    return AgentStack(engine, memory, tracker, tools, workspace, compaction, plugins)
+    val engine = AgentEngine(llm, memory, registry, assembler, compactionService = compaction, tokenTracker = tracker, plugins = allPlugins)
+    return AgentStack(engine, memory, tracker, tools, workspace, compaction, allPlugins)
 }
 
 fun main() {
@@ -126,6 +133,7 @@ fun main() {
         baseTools.filterIsInstance<java.io.Closeable>().forEach { runCatching { it.close() } }
     })
 
+    val appScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     val defaultPlugins: List<EnginePlugin> = listOf(LoggingPlugin())
 
     lateinit var gateway: Gateway
@@ -143,13 +151,14 @@ fun main() {
         activeFeedbackStore = feedbackStore
         val tokenTracker = TokenTracker()
         val metricsTool = MetricsTool(feedbackStore, tokenTracker, defaultUserId)
-        val plugins: List<EnginePlugin> = listOf(LoggingPlugin(), feedbackPlugin)
+        val workspace = WorkspaceLoader(globalDir, consolidationLlm = llm)
+        val plugins: List<EnginePlugin> = listOf(LoggingPlugin(), feedbackPlugin, SkillExtractionPlugin(llm, memory, workspace, appScope))
         val tools: List<ToolPort> = buildList {
             addAll(if (config.tools.knowledge.enabled) baseTools + KnowledgeIngestTool(memory) else baseTools)
             add(metricsTool)
+            add(SkillTool(workspace))
         }
         val registry = ToolRegistry(tools)
-        val workspace = WorkspaceLoader(globalDir)
         val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace)
         val compaction = CompactionService(llm, memory, threshold = 15)
         val engine = AgentEngine(llm, memory, registry, assembler, compactionService = compaction, tokenTracker = tokenTracker, plugins = plugins)
@@ -160,7 +169,7 @@ fun main() {
         // === MULTI-AGENT ROUTING PATH ===
         val routing = config.routing
         val allAgentNames = (routing.channels.values + routing.default).toSet()
-        val baseStacks = allAgentNames.associateWith { buildAgentEngine(it, config, llm, baseTools, embeddingPort, globalDir, defaultPlugins) }
+        val baseStacks = allAgentNames.associateWith { buildAgentEngine(it, config, llm, baseTools, embeddingPort, globalDir, appScope, defaultPlugins) }
 
         // Determine bus type: gRPC (cross-process) or in-process
         val busScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -231,7 +240,7 @@ fun main() {
         activeTokenTracker = telegramStack.tokenTracker
     }
 
-    val workspace = WorkspaceLoader(globalDir)
+    val workspace = WorkspaceLoader(globalDir, consolidationLlm = llm)
 
     val voiceApiKey = if (config.voice.apiKey.isNotBlank()) config.voice.apiKey
                       else config.llm.apiKey ?: ""
