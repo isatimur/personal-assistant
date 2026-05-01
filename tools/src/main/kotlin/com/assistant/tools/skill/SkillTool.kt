@@ -65,8 +65,15 @@ class SkillTool(private val workspace: WorkspaceLoader) : ToolPort {
             ?: return Observation.Error("Skill not found: $skillName")
         return withContext(Dispatchers.IO) {
             val file = File(workspace.workspaceDir, "skills/${entry.fileName}")
-            Observation.Success(file.readText())
+            val content = if (entry.fileName.endsWith(".md")) stripFrontmatter(file.readText()) else file.readText()
+            Observation.Success(content)
         }
+    }
+
+    private fun stripFrontmatter(text: String): String {
+        if (!text.startsWith("---")) return text
+        val end = text.indexOf("\n---", 3)
+        return if (end < 0) text else text.substring(end + 4).trimStart()
     }
 
     // skill_run is implemented in Task 4

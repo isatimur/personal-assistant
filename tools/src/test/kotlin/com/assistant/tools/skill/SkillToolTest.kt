@@ -2,7 +2,6 @@ package com.assistant.tools.skill
 
 import com.assistant.domain.Observation
 import com.assistant.domain.ToolCall
-import com.assistant.workspace.SkillType
 import com.assistant.workspace.WorkspaceLoader
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
@@ -47,6 +46,7 @@ class SkillToolTest {
 
         val result = tool().execute(call("skill_view", "skill_name" to "Deploy")) as Observation.Success
         assertTrue(result.result.contains("Step 1: build"))
+        assertFalse(result.result.contains("---"), "Frontmatter must be stripped from prose skill view")
     }
 
     @Test
