@@ -63,4 +63,51 @@ class SkillToolTest {
         val result = tool().execute(call("skill_view", "skill_name" to "nonexistent"))
         assertTrue(result is Observation.Error)
     }
+
+    @Test
+    fun `skill_run executes sh script and returns stdout`() = runTest {
+        val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
+        File(skillsDir, "greet.sh").also {
+            it.writeText("#!/bin/bash\n# name: Greet\n# description: Says hello\necho \"hello from skill\"")
+            it.setExecutable(true)
+        }
+
+        val result = tool().execute(call("skill_run", "skill_name" to "Greet")) as Observation.Success
+        assertTrue(result.result.contains("hello from skill"))
+    }
+
+    @Test
+    fun `skill_run passes env vars to script`() = runTest {
+        val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
+        File(skillsDir, "envtest.sh").also {
+            it.writeText("#!/bin/bash\n# name: EnvTest\n# description: Prints env\necho \"TARGET=\$TARGET\"")
+            it.setExecutable(true)
+        }
+
+        val result = tool().execute(call("skill_run", "skill_name" to "EnvTest", "env" to "{\"TARGET\":\"prod\"}")) as Observation.Success
+        assertTrue(result.result.contains("TARGET=prod"))
+    }
+
+    @Test
+    fun `skill_run rejects path traversal`() = runTest {
+        val result = tool().execute(call("skill_run", "skill_name" to "../etc/passwd"))
+        assertTrue(result is Observation.Error)
+        assertTrue((result as Observation.Error).message.contains("Invalid"))
+    }
+
+    @Test
+    fun `skill_run returns error for prose skill`() = runTest {
+        val skillsDir = File(tmpDir, "skills").also { it.mkdirs() }
+        File(skillsDir, "prose.md").writeText("---\nname: MyProse\ndescription: A prose skill\nenabled: true\n---\nDo things manually.")
+
+        val result = tool().execute(call("skill_run", "skill_name" to "MyProse"))
+        assertTrue(result is Observation.Error)
+        assertTrue((result as Observation.Error).message.contains("prose"))
+    }
+
+    @Test
+    fun `skill_run returns error for unknown skill`() = runTest {
+        val result = tool().execute(call("skill_run", "skill_name" to "doesnotexist"))
+        assertTrue(result is Observation.Error)
+    }
 }

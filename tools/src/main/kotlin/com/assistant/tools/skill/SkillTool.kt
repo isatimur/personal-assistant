@@ -5,10 +5,15 @@ import com.assistant.domain.ToolCall
 import com.assistant.ports.CommandSpec
 import com.assistant.ports.ParamSpec
 import com.assistant.ports.ToolPort
+import com.assistant.workspace.SkillType
 import com.assistant.workspace.WorkspaceLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 class SkillTool(private val workspace: WorkspaceLoader) : ToolPort {
 
@@ -76,8 +81,44 @@ class SkillTool(private val workspace: WorkspaceLoader) : ToolPort {
         return if (end < 0) text else text.substring(end + 4).trimStart()
     }
 
-    // skill_run is implemented in Task 4
-    @Suppress("UNUSED_PARAMETER")
-    private suspend fun skillRun(skillName: String, envJson: String?): Observation =
-        Observation.Error("skill_run not yet implemented")
+    private suspend fun skillRun(skillName: String, envJson: String?): Observation {
+        if (skillName.contains("..") || skillName.contains("/")) {
+            return Observation.Error("Invalid skill name '$skillName': path traversal not allowed")
+        }
+        val entry = workspace.loadSkillManifest().find { it.name.equals(skillName, ignoreCase = true) }
+            ?: return Observation.Error("Skill not found: $skillName")
+        if (entry.type != SkillType.EXECUTABLE) {
+            return Observation.Error("'$skillName' is a prose skill and cannot be run directly. Use skill_view to read it.")
+        }
+        val envVars = parseEnvJson(envJson)
+            ?: return Observation.Error("Invalid env JSON: $envJson")
+
+        return withContext(Dispatchers.IO) {
+            val file = File(workspace.workspaceDir, "skills/${entry.fileName}")
+            runCatching {
+                val interpreter = if (entry.fileName.endsWith(".py")) "python3" else "/bin/bash"
+                val pb = ProcessBuilder(interpreter, file.absolutePath)
+                    .redirectErrorStream(true)
+                pb.environment().putAll(envVars)
+                val process = pb.start()
+                val completed = process.waitFor(120, TimeUnit.SECONDS)
+                if (!completed) {
+                    process.destroyForcibly()
+                    return@runCatching Observation.Error("Skill '$skillName' timed out after 120s")
+                }
+                val output = process.inputStream.bufferedReader().readText()
+                if (process.exitValue() == 0) Observation.Success(output.ifBlank { "(no output)" })
+                else Observation.Error("Skill '$skillName' exited with code ${process.exitValue()}:\n$output")
+            }.getOrElse { Observation.Error("Failed to run skill '$skillName': ${it.message}") }
+        }
+    }
+
+    private fun parseEnvJson(json: String?): Map<String, String>? {
+        if (json.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            Json.parseToJsonElement(json)
+                .jsonObject
+                .mapValues { (_, v) -> v.jsonPrimitive.content }
+        }.getOrElse { return null }
+    }
 }
