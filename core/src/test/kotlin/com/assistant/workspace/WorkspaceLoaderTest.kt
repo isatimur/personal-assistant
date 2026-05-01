@@ -1,5 +1,8 @@
 package com.assistant.workspace
 
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -287,5 +290,53 @@ class WorkspaceLoaderTest {
     @Test
     fun `loadSkillManifest returns empty list when skills dir absent`() = runTest {
         assertTrue(WorkspaceLoader(tmpDir).loadSkillManifest().isEmpty())
+    }
+
+    // ── consolidation ─────────────────────────────────────────────────────────
+
+    @Test
+    fun `setUserField triggers consolidation when USER_md exceeds 2000 chars`() = runTest {
+        val llm = mockk<com.assistant.ports.LlmPort>()
+        coEvery { llm.complete(any()) } returns "name: Timur"
+
+        val bigContent = "key: " + "x".repeat(2000) + "\n"
+        File(tmpDir, "USER.md").writeText(bigContent)
+
+        WorkspaceLoader(tmpDir, consolidationLlm = llm).setUserField("new", "val")
+
+        coVerify(exactly = 1) { llm.complete(any()) }
+        assertEquals("name: Timur", File(tmpDir, "USER.md").readText())
+    }
+
+    @Test
+    fun `setUserField does not consolidate when USER_md is under 2000 chars`() = runTest {
+        val llm = mockk<com.assistant.ports.LlmPort>()
+        File(tmpDir, "USER.md").writeText("name: Timur\n")
+
+        WorkspaceLoader(tmpDir, consolidationLlm = llm).setUserField("lang", "Kotlin")
+
+        coVerify(exactly = 0) { llm.complete(any()) }
+    }
+
+    @Test
+    fun `setUserField does not consolidate when consolidationLlm is null`() = runTest {
+        val bigContent = "key: " + "x".repeat(2000) + "\n"
+        File(tmpDir, "USER.md").writeText(bigContent)
+        WorkspaceLoader(tmpDir).setUserField("k", "v")
+        assertTrue(File(tmpDir, "USER.md").readText().contains("k: v"))
+    }
+
+    @Test
+    fun `appendToSoul triggers consolidation when Soul_md exceeds 2000 chars`() = runTest {
+        val llm = mockk<com.assistant.ports.LlmPort>()
+        coEvery { llm.complete(any()) } returns "Consolidated soul."
+
+        val bigSoul = "soul content " + "x".repeat(2000)
+        File(tmpDir, "Soul.md").writeText(bigSoul)
+
+        WorkspaceLoader(tmpDir, consolidationLlm = llm).appendToSoul("New insight.")
+
+        coVerify(exactly = 1) { llm.complete(any()) }
+        assertEquals("Consolidated soul.", File(tmpDir, "Soul.md").readText())
     }
 }

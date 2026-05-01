@@ -1,6 +1,8 @@
 package com.assistant.workspace
 
 import com.assistant.agent.AgentProfile
+import com.assistant.ports.ChatMessage
+import com.assistant.ports.LlmPort
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -21,7 +23,8 @@ data class SkillManifestEntry(
 
 class WorkspaceLoader(
     val workspaceDir: File = File(System.getProperty("user.home"), ".assistant"),
-    private val fallbackDir: File? = null
+    private val fallbackDir: File? = null,
+    private val consolidationLlm: LlmPort? = null
 ) {
     private val fallback: WorkspaceLoader? = fallbackDir?.let { WorkspaceLoader(it) }
     private val writeMutex = Mutex()
@@ -159,20 +162,23 @@ class WorkspaceLoader(
         if (profiles.isNotEmpty()) profiles else fallback?.loadAgentProfiles() ?: emptyList()
     }
 
-    suspend fun setUserField(key: String, value: String): Unit = withContext(Dispatchers.IO) {
-        val file = File(workspaceDir, "USER.md")
-        val existing = if (file.exists()) file.readText() else ""
-        val lines = existing.lines().toMutableList()
-        val idx = lines.indexOfFirst { it.trimStart().startsWith("$key:") }
-        if (idx >= 0) {
-            lines[idx] = "$key: $value"
-        } else {
-            lines.add("$key: $value")
+    suspend fun setUserField(key: String, value: String): Unit = writeMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val file = File(workspaceDir, "USER.md")
+            val existing = if (file.exists()) file.readText() else ""
+            val lines = existing.lines().toMutableList()
+            val idx = lines.indexOfFirst { it.trimStart().startsWith("$key:") }
+            if (idx >= 0) {
+                lines[idx] = "$key: $value"
+            } else {
+                lines.add("$key: $value")
+            }
+            // Trim trailing blank lines then add final newline
+            val result = lines.dropLastWhile { it.isBlank() }.joinToString("\n") + "\n"
+            file.parentFile?.mkdirs()
+            file.writeText(result)
         }
-        // Trim trailing blank lines then add final newline
-        val result = lines.dropLastWhile { it.isBlank() }.joinToString("\n") + "\n"
-        file.parentFile?.mkdirs()
-        file.writeText(result)
+        consolidateIfNeeded(File(workspaceDir, "USER.md"))
     }
 
     suspend fun appendToSoul(text: String): Unit = writeMutex.withLock {
@@ -183,6 +189,7 @@ class WorkspaceLoader(
             file.parentFile?.mkdirs()
             file.writeText(existing.trimEnd() + "\n\n" + text.trim() + "\n")
         }
+        consolidateIfNeeded(File(workspaceDir, "Soul.md"))
     }
 
     suspend fun saveSkill(
@@ -215,6 +222,22 @@ class WorkspaceLoader(
             val existing = if (file.exists()) file.readText() else ""
             if (existing.contains(text.trim())) return@withContext
             file.writeText(existing.trimEnd() + "\n\n" + text.trim() + "\n")
+        }
+    }
+
+    private suspend fun consolidateIfNeeded(file: File, maxChars: Int = 2000) {
+        val llm = consolidationLlm ?: return
+        withContext(Dispatchers.IO) {
+            if (!file.exists() || file.readText().length < maxChars) return@withContext
+            val content = file.readText()
+            val consolidated = llm.complete(listOf(
+                ChatMessage(
+                    role = "user",
+                    content = "The following file has grown too large. Consolidate it: merge related entries, " +
+                        "remove duplicates, keep only high-signal facts. Output only the raw consolidated content, no commentary.\n\n$content"
+                )
+            ))
+            file.writeText(consolidated)
         }
     }
 
