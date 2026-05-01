@@ -26,7 +26,7 @@ class WorkspaceLoader(
     private val fallbackDir: File? = null,
     private val consolidationLlm: LlmPort? = null
 ) {
-    private val fallback: WorkspaceLoader? = fallbackDir?.let { WorkspaceLoader(it) }
+    private val fallback: WorkspaceLoader? = fallbackDir?.let { WorkspaceLoader(it, consolidationLlm = consolidationLlm) }
     private val writeMutex = Mutex()
 
     private data class Frontmatter(val meta: Map<String, String>, val body: String)
@@ -228,8 +228,8 @@ class WorkspaceLoader(
     private suspend fun consolidateIfNeeded(file: File, maxChars: Int = 2000) {
         val llm = consolidationLlm ?: return
         withContext(Dispatchers.IO) {
-            if (!file.exists() || file.readText().length < maxChars) return@withContext
-            val content = file.readText()
+            val content = if (file.exists()) file.readText() else return@withContext
+            if (content.length < maxChars) return@withContext
             val consolidated = llm.complete(listOf(
                 ChatMessage(
                     role = "user",
