@@ -17,6 +17,9 @@ import java.util.concurrent.TimeUnit
 
 class SkillTool(private val workspace: WorkspaceLoader) : ToolPort {
 
+    private val maxOutputChars = 10_000
+    private val truncationSuffix = "\n[truncated]"
+
     override val name = "skill"
     override val description = "Browse and execute skills. Use skill_list to see all, skill_view to read, skill_run to execute scripts."
 
@@ -70,10 +73,15 @@ class SkillTool(private val workspace: WorkspaceLoader) : ToolPort {
             ?: return Observation.Error("Skill not found: $skillName")
         return withContext(Dispatchers.IO) {
             val file = File(workspace.workspaceDir, "skills/${entry.fileName}")
+            guardPath(file, workspace.workspaceDir)
+                ?: return@withContext Observation.Error("Skill file path is invalid")
             val content = if (entry.fileName.endsWith(".md")) stripFrontmatter(file.readText()) else file.readText()
             Observation.Success(content)
         }
     }
+
+    private fun guardPath(file: File, base: File): Unit? =
+        if (file.canonicalPath.startsWith(base.canonicalPath + File.separator)) Unit else null
 
     private fun stripFrontmatter(text: String): String {
         if (!text.startsWith("---")) return text
@@ -95,6 +103,8 @@ class SkillTool(private val workspace: WorkspaceLoader) : ToolPort {
 
         return withContext(Dispatchers.IO) {
             val file = File(workspace.workspaceDir, "skills/${entry.fileName}")
+            guardPath(file, workspace.workspaceDir)
+                ?: return@withContext Observation.Error("Skill file path is invalid")
             runCatching {
                 val interpreter = if (entry.fileName.endsWith(".py")) "python3" else "/bin/bash"
                 val pb = ProcessBuilder(interpreter, file.absolutePath)
@@ -106,7 +116,10 @@ class SkillTool(private val workspace: WorkspaceLoader) : ToolPort {
                     process.destroyForcibly()
                     return@runCatching Observation.Error("Skill '$skillName' timed out after 120s")
                 }
-                val output = process.inputStream.bufferedReader().readText()
+                val rawOutput = process.inputStream.bufferedReader().readText()
+                val output = if (rawOutput.length > maxOutputChars)
+                    rawOutput.take(maxOutputChars - truncationSuffix.length) + truncationSuffix
+                else rawOutput
                 if (process.exitValue() == 0) Observation.Success(output.ifBlank { "(no output)" })
                 else Observation.Error("Skill '$skillName' exited with code ${process.exitValue()}:\n$output")
             }.getOrElse { Observation.Error("Failed to run skill '$skillName': ${it.message}") }
