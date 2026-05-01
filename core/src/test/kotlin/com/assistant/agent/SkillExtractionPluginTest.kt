@@ -26,6 +26,7 @@ class SkillExtractionPluginTest {
     fun `does not call LLM when steps is 1`() = runTest {
         val plugin = plugin(this)
         plugin.onResponse(session, "Hello!", steps = 1)
+        testScheduler.advanceUntilIdle()
         coVerify(exactly = 0) { llm.complete(any()) }
     }
 

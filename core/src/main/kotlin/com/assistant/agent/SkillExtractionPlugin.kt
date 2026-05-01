@@ -71,6 +71,8 @@ class SkillExtractionPlugin(
             return
         }
 
+        if (existingSkills.any { it.equals(draft.name, ignoreCase = true) }) return
+
         workspace.saveSkill(
             name = draft.name,
             description = draft.description,
@@ -103,9 +105,8 @@ class SkillExtractionPlugin(
                         .split(",").map { it.trim() }.filter { it.isNotBlank() }
                 }
                 line.startsWith("body:") && !inBody -> inBody = true
-                inBody && (line.startsWith("  ") || line.startsWith("\t")) -> bodyLines.add(line.trimStart())
+                inBody && line.isNotBlank() -> bodyLines.add(line.trimStart())
                 inBody && line.isBlank() -> { /* skip blank lines in body */ }
-                inBody -> inBody = false
             }
         }
 
