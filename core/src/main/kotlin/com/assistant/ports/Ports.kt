@@ -24,6 +24,8 @@ data class TokenUsage(val inputTokens: Int, val outputTokens: Int)
 sealed class FunctionCompletion {
     data class Text(val content: String, val usage: TokenUsage? = null) : FunctionCompletion()
     data class FunctionCall(val name: String, val argsJson: String, val usage: TokenUsage? = null) : FunctionCompletion()
+    /** Multiple tool calls to execute in parallel (Hermes / Claude parallel-tool-use pattern). */
+    data class ParallelFunctionCalls(val calls: List<FunctionCall>, val usage: TokenUsage? = null) : FunctionCompletion()
 }
 
 /**
@@ -73,7 +75,10 @@ interface MemoryPort {
     suspend fun clearHistory(sessionId: String)
     suspend fun trimHistory(sessionId: String, deleteCount: Int)
     suspend fun stats(userId: String): MemoryStats
+    suspend fun listSessions(limit: Int = 20): List<SessionSummary> = emptyList()
 }
+
+data class SessionSummary(val sessionId: String, val messageCount: Int, val lastActivity: Long)
 
 interface ChannelPort {
     /** Unique channel identifier, e.g. "telegram", "discord". */

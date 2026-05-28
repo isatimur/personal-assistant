@@ -26,7 +26,7 @@ import java.io.File
     val discovery: String = "static"  // "static" | "filesystem"
 )
 
-@Serializable data class AppConfig(val telegram: TelegramConfig, val llm: LlmConfig, val memory: MemoryConfig, val tools: ToolsConfig, val embedding: EmbeddingCfg? = null, val heartbeat: HeartbeatConfig = HeartbeatConfig(), val voice: VoiceConfig = VoiceConfig(), val discord: DiscordConfig = DiscordConfig(), val routing: RoutingConfig? = null, val reflection: ReflectionConfig = ReflectionConfig(), val whatsapp: WhatsAppConfig = WhatsAppConfig(), val slack: SlackConfig = SlackConfig(), val webchat: WebChatConfig = WebChatConfig())
+@Serializable data class AppConfig(val telegram: TelegramConfig, val llm: LlmConfig, val memory: MemoryConfig, val tools: ToolsConfig, val embedding: EmbeddingCfg? = null, val heartbeat: HeartbeatConfig = HeartbeatConfig(), val voice: VoiceConfig = VoiceConfig(), val discord: DiscordConfig = DiscordConfig(), val routing: RoutingConfig? = null, val reflection: ReflectionConfig = ReflectionConfig(), val whatsapp: WhatsAppConfig = WhatsAppConfig(), val slack: SlackConfig = SlackConfig(), val webchat: WebChatConfig = WebChatConfig(), val plugins: AgentPluginsConfig = AgentPluginsConfig())
 @Serializable data class TelegramConfig(val token: String, @SerialName("timeout-ms") val timeoutMs: Long = 120_000)
 @Serializable data class LlmConfig(val provider: String, val model: String, @SerialName("api-key") val apiKey: String? = null, @SerialName("base-url") val baseUrl: String? = null, @SerialName("fast-model") val fastModel: String? = null)
 @Serializable data class MemoryConfig(@SerialName("db-path") val dbPath: String, @SerialName("window-size") val windowSize: Int, @SerialName("search-limit") val searchLimit: Int = 5)
@@ -43,7 +43,25 @@ import java.io.File
 @Serializable data class DiscordConfig(val token: String = "", val enabled: Boolean = false)
 @Serializable data class HttpToolConfig(val enabled: Boolean = true)
 @Serializable data class KnowledgeConfig(val enabled: Boolean = false)
-@Serializable data class ToolsConfig(val shell: ShellConfig = ShellConfig(), val web: WebConfig = WebConfig(), val email: EmailToolConfig = EmailToolConfig(), val filesystem: FileSystemConfig = FileSystemConfig(), val github: GitHubConfig = GitHubConfig(), val jira: JiraConfig = JiraConfig(), val linear: LinearConfig = LinearConfig(), val http: HttpToolConfig = HttpToolConfig(), val knowledge: KnowledgeConfig = KnowledgeConfig())
+@Serializable data class GitToolConfig(val enabled: Boolean = true, @SerialName("work-dir") val workDir: String = "~", @SerialName("timeout-seconds") val timeoutSeconds: Long = 30)
+@Serializable data class TodoConfig(val enabled: Boolean = true, @SerialName("file") val file: String = "~/.assistant/todos.json")
+@Serializable data class ProcessToolConfig(val enabled: Boolean = true)
+@Serializable data class PythonExecConfig(val enabled: Boolean = true, @SerialName("python-bin") val pythonBin: String = "python3", @SerialName("timeout-ms") val timeoutMs: Long = 30_000)
+@Serializable data class DiffToolConfig(val enabled: Boolean = true)
+@Serializable data class NotebookConfig(val enabled: Boolean = false)
+@Serializable data class DockerConfig(val enabled: Boolean = false, @SerialName("timeout-seconds") val timeoutSeconds: Long = 60)
+@Serializable data class IShellConfig(val enabled: Boolean = true, @SerialName("work-dir") val workDir: String = "~", @SerialName("timeout-seconds") val timeoutSeconds: Long = 30)
+@Serializable data class TrajectoryConfig(
+    val enabled: Boolean = false,
+    @SerialName("output-dir") val outputDir: String = "~/.assistant/trajectories"
+)
+@Serializable data class AgentPluginsConfig(
+    @SerialName("planning") val planning: Boolean = true,
+    @SerialName("self-critique") val selfCritique: Boolean = true,
+    @SerialName("trajectory") val trajectory: TrajectoryConfig = TrajectoryConfig(),
+    @SerialName("session-search") val sessionSearch: Boolean = true
+)
+@Serializable data class ToolsConfig(val shell: ShellConfig = ShellConfig(), val web: WebConfig = WebConfig(), val email: EmailToolConfig = EmailToolConfig(), val filesystem: FileSystemConfig = FileSystemConfig(), val github: GitHubConfig = GitHubConfig(), val jira: JiraConfig = JiraConfig(), val linear: LinearConfig = LinearConfig(), val http: HttpToolConfig = HttpToolConfig(), val knowledge: KnowledgeConfig = KnowledgeConfig(), val git: GitToolConfig = GitToolConfig(), val todo: TodoConfig = TodoConfig(), val process: ProcessToolConfig = ProcessToolConfig(), val python: PythonExecConfig = PythonExecConfig(), val diff: DiffToolConfig = DiffToolConfig(), val notebook: NotebookConfig = NotebookConfig(), val docker: DockerConfig = DockerConfig(), val ishell: IShellConfig = IShellConfig())
 @Serializable data class ShellConfig(@SerialName("timeout-seconds") val timeoutSeconds: Long = 30, @SerialName("max-output-chars") val maxOutputChars: Int = 10_000)
 @Serializable data class WebConfig(@SerialName("max-content-chars") val maxContentChars: Int = 8_000, @SerialName("search-provider") val searchProvider: String = "duckduckgo", @SerialName("search-api-key") val searchApiKey: String = "")
 @Serializable data class EmailToolConfig(val enabled: Boolean = false, @SerialName("imap-host") val imapHost: String = "", @SerialName("imap-port") val imapPort: Int = 993, @SerialName("smtp-host") val smtpHost: String = "", @SerialName("smtp-port") val smtpPort: Int = 587, val username: String = "", val password: String = "")

@@ -4,6 +4,7 @@ import com.assistant.domain.*
 import com.assistant.ports.EmbeddingPort
 import com.assistant.ports.MemoryPort
 import com.assistant.ports.MemoryStats
+import com.assistant.ports.SessionSummary
 import org.jetbrains.exposed.dao.id.LongIdTable
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -122,7 +123,7 @@ class SqliteMemoryStore(
         Chunks.deleteWhere { with(it) { Chunks.id inList listOf(id) } }
     }
 
-    fun listSessions(limit: Int = 30): List<SessionRow> = transaction(db) {
+    fun listSessionRows(limit: Int = 30): List<SessionRow> = transaction(db) {
         val safeLimit = limit.coerceIn(1, 200)
         exec("""
             SELECT session_id, COUNT(*) as cnt, MAX(created_at) as last
@@ -326,6 +327,12 @@ class SqliteMemoryStore(
             .sortedByDescending { it.second }
             .take(limit)
             .map { it.first }
+    }
+
+    override suspend fun listSessions(limit: Int): List<SessionSummary> = withContext(Dispatchers.IO) {
+        listSessionRows(limit.coerceIn(1, 200)).map { row ->
+            SessionSummary(row.sessionId, row.messageCount, row.lastActivity)
+        }
     }
 }
 

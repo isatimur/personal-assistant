@@ -1,7 +1,11 @@
 package com.assistant.agent
 
+import com.assistant.agent.plugins.PlanningPlugin
 import com.assistant.domain.*
 import com.assistant.ports.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.*
 import java.util.logging.Logger
 
@@ -28,6 +32,12 @@ class AgentEngine(
         // Build context BEFORE appending to memory so history doesn't contain a duplicate
         // of the current user message (assembler adds it explicitly at the end).
         val context = assembler.build(session, message).toMutableList()
+
+        // Hermes-style planning: inject planning prompt as first system message for complex tasks
+        val planner = plugins.filterIsInstance<PlanningPlugin>().firstOrNull()
+        if (planner != null && planner.isComplexMessage(message.text)) {
+            context.add(0, planner.planningSystemMessage())
+        }
         memory.append(session.id, message)
         try {
             compactionService?.maybeCompact(session.id, session.userId)
@@ -49,18 +59,23 @@ class AgentEngine(
                         toolCallsMade = true
                         tokenTracker?.record(session.id, completion.usage)
                         onProgress?.invoke("Using ${completion.name}...")
-                        val args = parseArgsJson(completion.argsJson)
-                        val call = ToolCall(completion.name, args)
-                        plugins.fireBeforeTool(session, call, logger)
-                        val toolStart = System.currentTimeMillis()
-                        val observation = toolRegistry.execute(call)
-                        plugins.fireAfterTool(session, call, observation, System.currentTimeMillis() - toolStart, logger)
-                        val obs = when (observation) {
-                            is Observation.Success -> "Result: ${observation.result}"
-                            is Observation.Error   -> "Error: ${observation.message}"
-                        }
+                        val obs = executeSingleTool(completion, session)
                         context.add(ChatMessage("assistant", "Used ${completion.name}"))
                         context.add(ChatMessage("user", obs))
+                    }
+                    is FunctionCompletion.ParallelFunctionCalls -> {
+                        toolCallsMade = true
+                        tokenTracker?.record(session.id, completion.usage)
+                        val names = completion.calls.joinToString(", ") { it.name }
+                        onProgress?.invoke("Using $names in parallel...")
+                        val results = coroutineScope {
+                            completion.calls.map { fc ->
+                                async { fc to executeSingleTool(fc, session) }
+                            }.awaitAll()
+                        }
+                        val summary = results.joinToString("\n") { (fc, obs) -> "${fc.name}: $obs" }
+                        context.add(ChatMessage("assistant", "Used $names"))
+                        context.add(ChatMessage("user", summary))
                     }
                     is FunctionCompletion.Text -> {
                         // If tool calls were made, re-invoke the standard model for the final synthesis.
@@ -94,6 +109,19 @@ class AgentEngine(
         }
     }
 
+    private suspend fun executeSingleTool(fc: FunctionCompletion.FunctionCall, session: Session): String {
+        val args = parseArgsJson(fc.argsJson)
+        val call = ToolCall(fc.name, args)
+        plugins.fireBeforeTool(session, call, logger)
+        val start = System.currentTimeMillis()
+        val observation = toolRegistry.execute(call)
+        plugins.fireAfterTool(session, call, observation, System.currentTimeMillis() - start, logger)
+        return when (observation) {
+            is Observation.Success -> "Result: ${observation.result}"
+            is Observation.Error   -> "Tool call error (the tool exists but this specific call failed): ${observation.message}"
+        }
+    }
+
     private fun parseArgsJson(json: String): Map<String, Any> = runCatching {
         Json.parseToJsonElement(json).jsonObject.entries.associate { (k, v) ->
             k to (if (v is JsonPrimitive) v.content else v.toString())
@@ -101,8 +129,9 @@ class AgentEngine(
     }.getOrElse { emptyMap() }
 
     private fun FunctionCompletion.usage(): TokenUsage? = when (this) {
-        is FunctionCompletion.Text         -> usage
-        is FunctionCompletion.FunctionCall -> usage
+        is FunctionCompletion.Text                -> usage
+        is FunctionCompletion.FunctionCall        -> usage
+        is FunctionCompletion.ParallelFunctionCalls -> usage
     }
 }
 

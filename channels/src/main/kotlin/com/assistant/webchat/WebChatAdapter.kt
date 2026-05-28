@@ -14,6 +14,7 @@ import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
+import io.ktor.server.http.content.*
 import io.ktor.server.routing.*
 import io.ktor.server.websocket.*
 import io.ktor.websocket.*
@@ -85,13 +86,16 @@ class WebChatAdapter(
                 timeout = Duration.ofSeconds(60)
             }
             routing {
-                // Serve React SPA — all non-API, non-chat routes return index.html
+                // Static assets from classpath (JS, CSS, etc. from Vite build)
+                staticResources("${prefix}/assets", "static/assets")
+
+                // Serve React SPA — all non-API, non-chat, non-asset routes return index.html
                 get("$prefix/") {
                     call.respondText(indexHtml, ContentType.Text.Html)
                 }
                 get("$prefix/{...}") {
                     val path = call.request.path()
-                    if (!path.startsWith("$prefix/api") && path != "$prefix/chat") {
+                    if (!path.startsWith("$prefix/assets") && !path.startsWith("$prefix/api") && path != "$prefix/chat") {
                         call.respondText(indexHtml, ContentType.Text.Html)
                     }
                 }
@@ -163,7 +167,7 @@ class WebChatAdapter(
                     }
 
                     get("/sessions") {
-                        val rows = memory?.listSessions() ?: emptyList()
+                        val rows = memory?.listSessionRows() ?: emptyList()
                         val json = rows.joinToString(",", "[", "]") {
                             """{"id":${Json.encodeToString(it.sessionId)},"messages":${it.messageCount},"lastActivity":${it.lastActivity}}"""
                         }
@@ -194,7 +198,7 @@ class WebChatAdapter(
 
                     get("/metrics") {
                         val stats = tokenTracker?.globalStats()
-                        val sessionCount = memory?.listSessions(1000)?.size ?: 0
+                        val sessionCount = memory?.listSessionRows(1000)?.size ?: 0
                         val json = """{"inputTokens":${stats?.inputTokens ?: 0},"outputTokens":${stats?.outputTokens ?: 0},"totalTokens":${stats?.totalTokens ?: 0},"sessions":$sessionCount}"""
                         call.respondText(json, ContentType.Application.Json)
                     }

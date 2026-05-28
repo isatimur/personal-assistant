@@ -3,11 +3,11 @@ telegram:
   timeout-ms: 120000
 
 llm:
-  provider: anthropic    # openai | anthropic | ollama
-  model: claude-sonnet-4-6
+  provider: openai    # openai | anthropic | ollama
+  model: gpt-5.4-mini
   api-key: "PLACEHOLDER"  # overridden by secrets.yml
-  fast-model: claude-haiku-4-5-20251001  # cheap model for tool-selection steps
-  # to revert to OpenAI: set provider: openai, model: gpt-5-nano-2025-08-07
+  fast-model: gpt-5.4-mini  # cheap model for tool-selection steps
+  # to revert to Anthropic: set provider: anthropic, model: claude-sonnet-4-6, fast-model: claude-haiku-4-5-20251001
 
 memory:
   db-path: ~/.assistant/memory.db
@@ -58,6 +58,38 @@ tools:
     enabled: true
   knowledge:
     enabled: true
+  git:
+    enabled: true
+    work-dir: "~"        # default repo root for git commands (override per-call with the 'repo' param)
+    timeout-seconds: 30
+  todo:
+    enabled: true
+    file: "~/.assistant/todos.json"
+  process:
+    enabled: true               # background process manager (OpenHands-style)
+  python:
+    enabled: true               # persistent Python REPL session (OpenHands IPython)
+    python-bin: python3
+    timeout-ms: 30000
+  diff:
+    enabled: true               # unified diff view and patch application
+  notebook:
+    enabled: false              # Jupyter notebook support (requires jupyter installed)
+  docker:
+    enabled: false              # Docker container operations (requires Docker daemon)
+    timeout-seconds: 60
+  ishell:
+    enabled: true               # persistent bash session (state persists across calls)
+    work-dir: "~"
+    timeout-seconds: 30
+
+plugins:
+  planning: true                # Hermes-style: inject structured plan for complex tasks
+  self-critique: true           # Hermes-style: log quality signals on responses
+  session-search: true          # Hermes-style: expose memory_search / memory_sessions / memory_facts tools
+  trajectory:
+    enabled: false              # Record all interactions as JSONL for training data (Hermes trajectory format)
+    output-dir: "~/.assistant/trajectories"
 
 voice:
   enabled: false  # set to true once you add an OpenAI api-key below (Whisper requires OpenAI, not Anthropic)
