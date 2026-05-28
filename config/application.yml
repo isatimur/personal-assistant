@@ -65,6 +65,27 @@ tools:
   todo:
     enabled: true
     file: "~/.assistant/todos.json"
+  process:
+    enabled: true               # background process manager (OpenHands-style)
+  python:
+    enabled: true               # persistent Python REPL session (OpenHands IPython)
+    python-bin: python3
+    timeout-ms: 30000
+  diff:
+    enabled: true               # unified diff view and patch application
+  notebook:
+    enabled: false              # Jupyter notebook support (requires jupyter installed)
+  docker:
+    enabled: false              # Docker container operations (requires Docker daemon)
+    timeout-seconds: 60
+  ishell:
+    enabled: true               # persistent bash session (state persists across calls)
+    work-dir: "~"
+    timeout-seconds: 30
+
+plugins:
+  planning: true                # Hermes-style: inject structured plan for complex tasks
+  self-critique: true           # Hermes-style: log quality signals on responses
 
 voice:
   enabled: false  # set to true once you add an OpenAI api-key below (Whisper requires OpenAI, not Anthropic)
