@@ -36,8 +36,16 @@ import com.assistant.tools.jira.JiraTool
 import com.assistant.tools.linear.LinearTool
 import com.assistant.tools.shell.ShellTool
 import com.assistant.tools.http.HttpTool
+import com.assistant.agent.plugins.PlanningPlugin
+import com.assistant.agent.plugins.SelfCritiquePlugin
+import com.assistant.tools.diff.DiffTool
+import com.assistant.tools.docker.DockerTool
+import com.assistant.tools.exec.PythonExecTool
 import com.assistant.tools.git.GitTool
+import com.assistant.tools.ishell.InteractiveShellTool
 import com.assistant.tools.knowledge.KnowledgeIngestTool
+import com.assistant.tools.notebook.NotebookTool
+import com.assistant.tools.process.ProcessTool
 import com.assistant.tools.todo.TodoTool
 import com.assistant.tools.web.WebBrowserTool
 import com.assistant.mcp.McpServerLoader
@@ -136,6 +144,27 @@ fun main() {
         if (config.tools.todo.enabled) {
             add(TodoTool(config.tools.todo.file))
         }
+        if (config.tools.process.enabled) {
+            add(ProcessTool())
+        }
+        if (config.tools.python.enabled) {
+            add(PythonExecTool(config.tools.python.pythonBin, config.tools.python.timeoutMs))
+        }
+        if (config.tools.diff.enabled) {
+            add(DiffTool())
+        }
+        if (config.tools.notebook.enabled) {
+            add(NotebookTool())
+        }
+        if (config.tools.docker.enabled) {
+            add(DockerTool(config.tools.docker.timeoutSeconds))
+        }
+        if (config.tools.ishell.enabled) {
+            add(InteractiveShellTool(
+                workDir = config.tools.ishell.workDir.replace("~", System.getProperty("user.home")),
+                timeoutSeconds = config.tools.ishell.timeoutSeconds
+            ))
+        }
         addAll(pluginLoader.loadTools())
         addAll(McpServerLoader.load(globalDir))
     }
@@ -145,7 +174,11 @@ fun main() {
     })
 
     val appScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    val defaultPlugins: List<EnginePlugin> = listOf(LoggingPlugin())
+    val defaultPlugins: List<EnginePlugin> = buildList {
+        add(LoggingPlugin())
+        if (config.plugins.planning) add(PlanningPlugin())
+        if (config.plugins.selfCritique) add(SelfCritiquePlugin())
+    }
 
     lateinit var gateway: Gateway
     lateinit var activeMemory: SqliteMemoryStore
