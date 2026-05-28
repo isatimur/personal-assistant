@@ -118,7 +118,7 @@ class AgentEngine(
         plugins.fireAfterTool(session, call, observation, System.currentTimeMillis() - start, logger)
         return when (observation) {
             is Observation.Success -> "Result: ${observation.result}"
-            is Observation.Error   -> "Error: ${observation.message}"
+            is Observation.Error   -> "Tool call error (the tool exists but this specific call failed): ${observation.message}"
         }
     }
 

@@ -114,8 +114,10 @@ class FileSystemTool(allowedPaths: List<String> = listOf(System.getProperty("use
 
     private fun assertAllowed(path: String) {
         val canonical = File(resolvePath(path)).canonicalFile
+        val allowed = allowedRoots.joinToString(", ") { it.path }
         check(allowedRoots.any { canonical.startsWith(it) }) {
-            "Access denied: $path is outside allowed paths"
+            "Permission denied: '${canonical.path}' is outside the allowed directories [$allowed]. " +
+            "The tool IS available — use a path inside one of the allowed directories."
         }
     }
 

@@ -52,21 +52,21 @@ class FileSystemToolTest {
     fun `read outside allowed root returns access denied error`() = runTest {
         val result = tool.execute(ToolCall("file_read", mapOf("path" to "/etc/passwd")))
         assertTrue(result is Observation.Error)
-        assertTrue((result as Observation.Error).message.contains("Access denied"))
+        assertTrue((result as Observation.Error).message.contains("Permission denied"))
     }
 
     @Test
     fun `write outside allowed root returns access denied error`() = runTest {
         val result = tool.execute(ToolCall("file_write", mapOf("path" to "/tmp/evil.txt", "content" to "bad")))
         assertTrue(result is Observation.Error)
-        assertTrue((result as Observation.Error).message.contains("Access denied"))
+        assertTrue((result as Observation.Error).message.contains("Permission denied"))
     }
 
     @Test
     fun `list outside allowed root returns access denied error`() = runTest {
         val result = tool.execute(ToolCall("file_list", mapOf("path" to "/etc")))
         assertTrue(result is Observation.Error)
-        assertTrue((result as Observation.Error).message.contains("Access denied"))
+        assertTrue((result as Observation.Error).message.contains("Permission denied"))
     }
 
     // ── oversized file ────────────────────────────────────────────────────────

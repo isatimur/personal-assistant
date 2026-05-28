@@ -38,6 +38,8 @@ import com.assistant.tools.shell.ShellTool
 import com.assistant.tools.http.HttpTool
 import com.assistant.agent.plugins.PlanningPlugin
 import com.assistant.agent.plugins.SelfCritiquePlugin
+import com.assistant.agent.plugins.TrajectoryPlugin
+import com.assistant.tools.memory.SessionSearchTool
 import com.assistant.tools.diff.DiffTool
 import com.assistant.tools.docker.DockerTool
 import com.assistant.tools.exec.PythonExecTool
@@ -87,6 +89,7 @@ fun buildAgentEngine(
     val tools = buildList {
         addAll(if (config.tools.knowledge.enabled) baseTools + KnowledgeIngestTool(memory) else baseTools)
         add(SkillTool(workspace))
+        if (config.plugins.sessionSearch) add(SessionSearchTool(memory, agentName))
     }
     val registry = ToolRegistry(tools)
     val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace)
@@ -178,6 +181,10 @@ fun main() {
         add(LoggingPlugin())
         if (config.plugins.planning) add(PlanningPlugin())
         if (config.plugins.selfCritique) add(SelfCritiquePlugin())
+        if (config.plugins.trajectory.enabled) {
+            val dir = File(config.plugins.trajectory.outputDir.replace("~", System.getProperty("user.home")))
+            add(TrajectoryPlugin(dir))
+        }
     }
 
     lateinit var gateway: Gateway
@@ -201,6 +208,7 @@ fun main() {
             addAll(if (config.tools.knowledge.enabled) baseTools + KnowledgeIngestTool(memory) else baseTools)
             add(metricsTool)
             add(SkillTool(workspace))
+            if (config.plugins.sessionSearch) add(SessionSearchTool(memory, defaultUserId))
         }
         val registry = ToolRegistry(tools)
         val assembler = ContextAssembler(memory, registry, config.memory.windowSize, config.memory.searchLimit, workspace)

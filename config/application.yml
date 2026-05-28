@@ -86,6 +86,10 @@ tools:
 plugins:
   planning: true                # Hermes-style: inject structured plan for complex tasks
   self-critique: true           # Hermes-style: log quality signals on responses
+  session-search: true          # Hermes-style: expose memory_search / memory_sessions / memory_facts tools
+  trajectory:
+    enabled: false              # Record all interactions as JSONL for training data (Hermes trajectory format)
+    output-dir: "~/.assistant/trajectories"
 
 voice:
   enabled: false  # set to true once you add an OpenAI api-key below (Whisper requires OpenAI, not Anthropic)

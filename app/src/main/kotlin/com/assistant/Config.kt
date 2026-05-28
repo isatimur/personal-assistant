@@ -51,9 +51,15 @@ import java.io.File
 @Serializable data class NotebookConfig(val enabled: Boolean = false)
 @Serializable data class DockerConfig(val enabled: Boolean = false, @SerialName("timeout-seconds") val timeoutSeconds: Long = 60)
 @Serializable data class IShellConfig(val enabled: Boolean = true, @SerialName("work-dir") val workDir: String = "~", @SerialName("timeout-seconds") val timeoutSeconds: Long = 30)
+@Serializable data class TrajectoryConfig(
+    val enabled: Boolean = false,
+    @SerialName("output-dir") val outputDir: String = "~/.assistant/trajectories"
+)
 @Serializable data class AgentPluginsConfig(
     @SerialName("planning") val planning: Boolean = true,
-    @SerialName("self-critique") val selfCritique: Boolean = true
+    @SerialName("self-critique") val selfCritique: Boolean = true,
+    @SerialName("trajectory") val trajectory: TrajectoryConfig = TrajectoryConfig(),
+    @SerialName("session-search") val sessionSearch: Boolean = true
 )
 @Serializable data class ToolsConfig(val shell: ShellConfig = ShellConfig(), val web: WebConfig = WebConfig(), val email: EmailToolConfig = EmailToolConfig(), val filesystem: FileSystemConfig = FileSystemConfig(), val github: GitHubConfig = GitHubConfig(), val jira: JiraConfig = JiraConfig(), val linear: LinearConfig = LinearConfig(), val http: HttpToolConfig = HttpToolConfig(), val knowledge: KnowledgeConfig = KnowledgeConfig(), val git: GitToolConfig = GitToolConfig(), val todo: TodoConfig = TodoConfig(), val process: ProcessToolConfig = ProcessToolConfig(), val python: PythonExecConfig = PythonExecConfig(), val diff: DiffToolConfig = DiffToolConfig(), val notebook: NotebookConfig = NotebookConfig(), val docker: DockerConfig = DockerConfig(), val ishell: IShellConfig = IShellConfig())
 @Serializable data class ShellConfig(@SerialName("timeout-seconds") val timeoutSeconds: Long = 30, @SerialName("max-output-chars") val maxOutputChars: Int = 10_000)

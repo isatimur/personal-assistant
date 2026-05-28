@@ -75,7 +75,10 @@ interface MemoryPort {
     suspend fun clearHistory(sessionId: String)
     suspend fun trimHistory(sessionId: String, deleteCount: Int)
     suspend fun stats(userId: String): MemoryStats
+    suspend fun listSessions(limit: Int = 20): List<SessionSummary> = emptyList()
 }
+
+data class SessionSummary(val sessionId: String, val messageCount: Int, val lastActivity: Long)
 
 interface ChannelPort {
     /** Unique channel identifier, e.g. "telegram", "discord". */
