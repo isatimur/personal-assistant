@@ -36,7 +36,9 @@ import com.assistant.tools.jira.JiraTool
 import com.assistant.tools.linear.LinearTool
 import com.assistant.tools.shell.ShellTool
 import com.assistant.tools.http.HttpTool
+import com.assistant.tools.git.GitTool
 import com.assistant.tools.knowledge.KnowledgeIngestTool
+import com.assistant.tools.todo.TodoTool
 import com.assistant.tools.web.WebBrowserTool
 import com.assistant.mcp.McpServerLoader
 import com.assistant.workspace.WorkspaceLoader
@@ -124,6 +126,15 @@ fun main() {
         }
         if (config.tools.linear.enabled) {
             add(LinearTool(config.tools.linear.apiKey))
+        }
+        if (config.tools.git.enabled) {
+            add(GitTool(
+                workDir = config.tools.git.workDir.replace("~", System.getProperty("user.home")),
+                timeoutSeconds = config.tools.git.timeoutSeconds
+            ))
+        }
+        if (config.tools.todo.enabled) {
+            add(TodoTool(config.tools.todo.file))
         }
         addAll(pluginLoader.loadTools())
         addAll(McpServerLoader.load(globalDir))
